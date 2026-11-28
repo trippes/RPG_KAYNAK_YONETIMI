@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from core.domain.spatial import (
-    AABB, ContinuousEntityPosition, EntityPosition, LocalHexPosition, MovementProfile,
+    AABB, ConstructionPosition, ContinuousEntityPosition, EntityPosition, HexCoord, LocalHexPosition, MovementProfile,
     WorldPoint, axial_to_world_point, world_point_to_hex,
 )
 from core.domain.physics import CircleShape, PhysicsBodyDefinition
@@ -16,7 +16,7 @@ from .hex_world_runtime import HexWorldRuntime
 
 
 HEX_WORLD_SCHEMA = "rpg-hex-world"
-HEX_WORLD_SCHEMA_VERSION = 2
+HEX_WORLD_SCHEMA_VERSION = 3
 
 
 class HexWorldPersistenceError(ValueError):
@@ -88,12 +88,44 @@ class HexWorldEntityRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class HexWorldStructureRecord:
+    structure_id: str
+    part_definition_id: str
+    position: ConstructionPosition
+    footprint_cells: tuple[HexCoord, ...]
+    created_by_actor_id: str
+
+    @classmethod
+    def from_placement(cls, placement):
+        return cls(
+            placement.structure_id, placement.part_definition_id, placement.position,
+            placement.footprint_cells, placement.created_by_actor_id,
+        )
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "structure_id": self.structure_id,
+            "part_definition_id": self.part_definition_id,
+            "position": {
+                "map_id": self.position.map_id,
+                "x": self.position.point.x,
+                "y": self.position.point.y,
+                "elevation": self.position.elevation,
+                "rotation_degrees": self.position.rotation_degrees,
+            },
+            "footprint_cells": [{"q": cell.q, "r": cell.r} for cell in self.footprint_cells],
+            "created_by_actor_id": self.created_by_actor_id,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class HexWorldSnapshot:
     """Serializable position/occupancy state; map geometry remains content-owned."""
 
     world_id: WorldId
     entities: tuple[HexWorldEntityRecord, ...]
     patrol_indices: tuple[tuple[str, int], ...] = ()
+    structures: tuple[HexWorldStructureRecord, ...] = ()
     schema: str = HEX_WORLD_SCHEMA
     schema_version: int = HEX_WORLD_SCHEMA_VERSION
 
@@ -111,6 +143,13 @@ class HexWorldSnapshot:
         if len(entity_ids) != len(set(entity_ids)):
             raise HexWorldPersistenceError("Duplicate entity IDs in hex-world snapshot.")
         object.__setattr__(self, "entities", tuple(sorted(entities, key=lambda item: item.entity_id)))
+        structures = tuple(self.structures)
+        if any(not isinstance(item, HexWorldStructureRecord) for item in structures):
+            raise TypeError("structures must contain HexWorldStructureRecord values.")
+        structure_ids = [item.structure_id for item in structures]
+        if len(structure_ids) != len(set(structure_ids)):
+            raise HexWorldPersistenceError("Duplicate structure IDs in hex-world snapshot.")
+        object.__setattr__(self, "structures", tuple(sorted(structures, key=lambda item: item.structure_id)))
 
         patrol = tuple(self.patrol_indices)
         normalized_patrol = []
@@ -183,6 +222,7 @@ class HexWorldSnapshot:
             runtime.world_id,
             tuple(records),
             tuple(runtime.patrol_indices.items()),
+            tuple(HexWorldStructureRecord.from_placement(item) for item in runtime.structure_placements()),
         )
 
     def to_dict(self) -> dict[str, object]:
@@ -218,6 +258,7 @@ class HexWorldSnapshot:
                 }
                 for item in self.entities
             ],
+            "structures": [item.to_dict() for item in self.structures],
             "patrol_indices": [
                 {"entity_id": entity_id, "index": index}
                 for entity_id, index in self.patrol_indices
@@ -228,20 +269,22 @@ class HexWorldSnapshot:
     def from_dict(cls, data: Mapping[str, object]) -> "HexWorldSnapshot":
         if not isinstance(data, Mapping):
             raise HexWorldPersistenceError("Hex-world snapshot must be an object.")
-        expected = {"schema", "schema_version", "world_id", "entities", "patrol_indices"}
-        if set(data) != expected:
+        expected_v2 = {"schema", "schema_version", "world_id", "entities", "patrol_indices"}
+        expected = expected_v2 | {"structures"}
+        if set(data) not in (expected_v2, expected):
             raise HexWorldPersistenceError("Hex-world snapshot has missing or unknown fields.")
         if data.get("schema") != HEX_WORLD_SCHEMA:
             raise HexWorldPersistenceError("Unknown hex-world schema identifier.")
         version = data.get("schema_version")
-        if type(version) is not int or version not in {1, HEX_WORLD_SCHEMA_VERSION}:
+        if type(version) is not int or version not in {1, 2, HEX_WORLD_SCHEMA_VERSION}:
             raise HexWorldPersistenceError("Unsupported hex-world snapshot version.")
         world_value = data.get("world_id")
         if not isinstance(world_value, str) or not world_value.strip():
             raise HexWorldPersistenceError("world_id must be a non-empty string.")
         raw_entities = data.get("entities")
         raw_patrol = data.get("patrol_indices")
-        if not isinstance(raw_entities, list) or not isinstance(raw_patrol, list):
+        raw_structures = data.get("structures", [])
+        if not isinstance(raw_entities, list) or not isinstance(raw_patrol, list) or not isinstance(raw_structures, list):
             raise HexWorldPersistenceError("entities and patrol_indices must be lists.")
 
         records = []
@@ -303,6 +346,44 @@ class HexWorldSnapshot:
             except (KeyError, TypeError, ValueError) as error:
                 raise HexWorldPersistenceError("Invalid hex entity record.") from error
 
+        structures = []
+        for raw in raw_structures:
+            if not isinstance(raw, Mapping) or set(raw) != {
+                "structure_id", "part_definition_id", "position",
+                "footprint_cells", "created_by_actor_id",
+            }:
+                raise HexWorldPersistenceError("Malformed structure placement record.")
+            position = raw["position"]
+            if not isinstance(position, Mapping) or set(position) != {
+                "map_id", "x", "y", "elevation", "rotation_degrees",
+            }:
+                raise HexWorldPersistenceError("Malformed structure construction position.")
+            footprint = raw["footprint_cells"]
+            if not isinstance(footprint, list) or not footprint:
+                raise HexWorldPersistenceError("Structure footprint must be a non-empty list.")
+            try:
+                cells = tuple(
+                    HexCoord(cell["q"], cell["r"])
+                    for cell in footprint
+                    if isinstance(cell, Mapping) and set(cell) == {"q", "r"}
+                )
+                if len(cells) != len(footprint):
+                    raise ValueError("Malformed footprint cell.")
+                structures.append(HexWorldStructureRecord(
+                    raw["structure_id"],
+                    raw["part_definition_id"],
+                    ConstructionPosition(
+                        position["map_id"],
+                        WorldPoint(position["x"], position["y"]),
+                        position["elevation"],
+                        position["rotation_degrees"],
+                    ),
+                    cells,
+                    raw["created_by_actor_id"],
+                ))
+            except (KeyError, TypeError, ValueError) as error:
+                raise HexWorldPersistenceError("Invalid structure placement record.") from error
+
         patrol_indices = []
         for raw in raw_patrol:
             if not isinstance(raw, Mapping) or set(raw) != {"entity_id", "index"}:
@@ -314,6 +395,7 @@ class HexWorldSnapshot:
                 WorldId(world_value),
                 tuple(records),
                 tuple(patrol_indices),
+                tuple(structures),
                 schema=data["schema"],
                 schema_version=HEX_WORLD_SCHEMA_VERSION,
             )
@@ -395,7 +477,7 @@ class HexWorldSnapshot:
             raise HexWorldPersistenceError(
                 "Snapshot and runtime belong to different worlds."
             )
-        if runtime.entities() or runtime.occupancy.snapshot():
+        if runtime.entities() or runtime.occupancy.snapshot() or runtime.structure_placements():
             raise HexWorldPersistenceError("Restore target runtime must be empty.")
 
         for record in self.entities:
@@ -454,10 +536,19 @@ class HexWorldSnapshot:
                 )
                 registered.append(record.entity_id)
             runtime.restore_patrol_indices(dict(self.patrol_indices))
+            from .hex_world_runtime import HexWorldStructurePlacement
+            runtime.restore_structure_placements(tuple(
+                HexWorldStructurePlacement(
+                    item.structure_id, item.part_definition_id, item.position,
+                    item.footprint_cells, item.created_by_actor_id,
+                ) for item in self.structures
+            ))
         except Exception as error:
             for entity_id in reversed(registered):
                 runtime.remove_entity(entity_id)
             runtime.restore_patrol_indices({})
+            runtime._structure_placements.clear()
+            runtime._structure_cells.clear()
             raise HexWorldPersistenceError(
                 f"Hex-world snapshot could not be restored atomically: {error}"
             ) from error
@@ -468,6 +559,7 @@ __all__ = [
     "HEX_WORLD_SCHEMA",
     "HEX_WORLD_SCHEMA_VERSION",
     "HexWorldEntityRecord",
+    "HexWorldStructureRecord",
     "HexWorldPersistenceError",
     "HexWorldSnapshot",
 ]
