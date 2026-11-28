@@ -133,21 +133,13 @@ class ProductionScreen:
             )
             self.message = (
                 f"{self._recipe_title(recipe)} üretimi başlatıldı. "
-                "Space ile zamanı ilerlet."
+                "Zamanı ilerletmek için Space tuşunu basılı tut."
             )
         except (KeyError, ValueError, RuntimeError) as error:
             self.message = f"Üretim başarısız: {error}"
 
     def handle(self, state):
         self._frame_snapshot = None
-
-        # Üretim ve toplama faaliyetleri aynı canonical simulation tick'iyle ilerler.
-        if state.pressed("wait"):
-            try:
-                self.service.advance_by(1)
-                self.message = "Zaman ilerletildi."
-            except (ValueError, RuntimeError) as error:
-                self.message = f"Zaman ilerletilemedi: {error}"
 
         recipes = self._get_recipes()
 
