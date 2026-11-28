@@ -1163,6 +1163,29 @@ class HexGameplayView:
                         center,
                         radius,
                     )
+            # Constructed wooden floor panels are ground surfaces, not
+            # blocking scene props. Draw them over terrain and beneath actors.
+            floor_draw = renderer.pg.draw
+            floor_radius = self.HEX_SIZE * self.zoom
+            for placement in runtime.structure_placements(player.position.map_id):
+                if placement.part_definition_id != "wooden_floor_panel":
+                    continue
+                for cell in placement.footprint_cells:
+                    center = self.transform.axial_to_screen(cell)
+                    if not self.terrain.is_visible(
+                        center, floor_radius * 1.35, renderer.width, renderer.height,
+                    ):
+                        continue
+                    polygon = [
+                        (
+                            round(center[0] + math.cos(math.radians(30 + index * 60)) * floor_radius),
+                            round(center[1] + math.sin(math.radians(30 + index * 60)) * floor_radius),
+                        )
+                        for index in range(6)
+                    ]
+                    floor_draw.polygon(surface, (105, 72, 43), polygon)
+                    floor_draw.polygon(surface, (174, 132, 82), polygon, 2)
+
             terrain_ms = (perf_counter_ns() - terrain_started) / 1_000_000.0
 
             self._ensure_scene_pipeline(renderer)
