@@ -184,3 +184,21 @@ def test_game_application_save_load_round_trips_placed_structure_records(tmp_pat
 
     assert loaded_bundle.hex_world_runtime is not None
     assert loaded_bundle.hex_world_runtime.structure_placements() == runtime.structure_placements()
+
+def test_restoring_wooden_floor_allows_actor_to_stand_on_its_cell(tmp_path):
+    _app, _bundle, runtime = make_application(tmp_path)
+    anchor = axial_to_world_point(HexCoord(0, 0), runtime.HEX_SIZE)
+
+    runtime.restore_structure_placements((
+        HexWorldStructurePlacement(
+            "structure-00000008",
+            "wooden_floor_panel",
+            ConstructionPosition("field", anchor),
+            (HexCoord(0, 0),),
+            "hero",
+        ),
+    ))
+
+    assert len(runtime.structure_placements("field")) == 1
+    assert runtime.entity("hero").position.cell == LocalHexPosition(0, 0)
+
