@@ -766,16 +766,20 @@ class GameWindow:
             return
 
         try:
-            # GameplayService stops at the final active-activity boundary;
-            # SimulationRuntime processes each scheduled event boundary.
-            advance_game_time = getattr(self.service, "advance_game_time", None)
-            if callable(advance_game_time):
-                advance_game_time(ticks_to_advance)
-            else:
+            if space_held:
+                # Space explicitly advances the shared world timeline, including
+                # production jobs even when no actor activity is currently running.
                 self.service.advance_by(ticks_to_advance)
-            if not self._has_running_timed_activity():
-                # Discard real-time debt after the final activity completes.
-                driver.reset()
+            else:
+                # Background timed activities retain their bounded completion
+                # behavior when the player is not explicitly advancing time.
+                advance_game_time = getattr(self.service, "advance_game_time", None)
+                if callable(advance_game_time):
+                    advance_game_time(ticks_to_advance)
+                else:
+                    self.service.advance_by(ticks_to_advance)
+                if not self._has_running_timed_activity():
+                    driver.reset()
         except (KeyError, RuntimeError, ValueError) as error:
             driver.reset()
             self._set_notice(f"Süreli eylem durduruldu: {error}", "error")
