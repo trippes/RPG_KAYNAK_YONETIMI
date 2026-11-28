@@ -3122,6 +3122,7 @@ class GameplayService:
         if bundle is not self._bundle:
             self._reset_session_runtime_state()
             self._bundle = bundle
+            bundle.actor_activities.bind_gameplay_service(self)
         return bundle
 
     @staticmethod
