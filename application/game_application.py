@@ -180,6 +180,23 @@ class GameApplication:
             getattr(self, "_content_package_path", None)
         )
         content_package = load_content_package(active_package_path)
+        from application.content_pack import load_item_definitions
+
+        restored_item_catalog = dict(candidate.items)
+        for item_definition in load_item_definitions(package_path=active_package_path):
+            existing_item = restored_item_catalog.get(item_definition.item_id)
+            if existing_item is not None and existing_item != item_definition:
+                raise ValueError(
+                    f"Saved item definition conflicts with active content package: {item_definition.item_id}"
+                )
+            restored_item_catalog[item_definition.item_id] = item_definition
+        candidate_items = MappingProxyType(restored_item_catalog)
+        object.__setattr__(candidate, "items", candidate_items)
+        for character in candidate.characters.values():
+            character.bind_item_catalog(candidate_items)
+        candidate.containers.bind_catalogs(
+            candidate_items, candidate.resource_definitions,
+        )
         if container_placements:
             raise ValueError(
                 "This save contains legacy square-map positions or placements. "
