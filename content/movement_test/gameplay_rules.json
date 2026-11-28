@@ -12,7 +12,7 @@
   "movement": {
     "actors": {
       "hero": {
-        "max_speed": 96,
+        "max_speed": 200,
         "running_speed_multiplier": 1.5,
         "stealth_speed_multiplier": 0.5,
         "acceleration": 300,
