@@ -333,7 +333,9 @@ class HexWorldRuntime:
                 local = LocalHexPosition.from_hex_coord(cell)
                 if not map_definition.has_cell(local) or map_definition.is_blocked(local):
                     raise ValueError("Structure footprint is outside walkable map cells.")
-                if any(
+                # Ground floor panels are walkable surfaces, not spatial blockers.
+                # Actors may legitimately stand on them when a save is restored.
+                if item.part_definition_id != "wooden_floor_panel" and any(
                     occupant.position.map_id == map_id and occupant.position.cell == local
                     for occupant in self._occupancy.snapshot()
                 ):
