@@ -3,7 +3,7 @@
   "nodes": [
     {
       "id": "herb_patch_01",
-      "resource_type": "wood",
+      "resource_type": "log",
       "unit": "item",
       "initial_quantity": 12,
       "capacity": 20,
