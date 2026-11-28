@@ -1546,17 +1546,23 @@ def load_structure_part_catalog(path: str | Path | None = None, *, package_path:
         geometry, ports = record["geometry"], record.get("connection_ports", [])
         if not isinstance(ports, list):
             raise ContentDefinitionError("Structure-part connection_ports must be a list.")
+        footprint_records = geometry.get("footprint_local_points", [])
+        if not isinstance(footprint_records, list):
+            raise ContentDefinitionError("Structure footprint_local_points must be a list.")
         try:
+            footprint_points = tuple(
+                WorldPoint(point["x"], point["y"])
+                for point in footprint_records
+                if isinstance(point, dict) and set(point) == {"x", "y"}
+            )
+            if len(footprint_points) != len(footprint_records):
+                raise ValueError("Each footprint point must contain exactly x and y.")
             part = StructurePartDefinition(
                 part_definition_id=record["part_definition_id"],
                 category=record["category"],
                 geometry=StructureGeometryDefinition(
                     geometry["shape_kind"], geometry["width"], geometry["depth"], geometry["height"],
-                    tuple(
-                        WorldPoint(point["x"], point["y"])
-                        for point in geometry.get("footprint_local_points", [])
-                        if isinstance(point, dict) and set(point) == {"x", "y"}
-                    ),
+                    footprint_points,
                 ),
                 connection_ports=tuple(StructureConnectionPort(p["port_id"], p["connection_kind"], p["compatibility_key"], p.get("max_connections", 1), p.get("required", False)) for p in ports),
                 orientation_policy=record.get("orientation_policy", "quarter_turn"),
