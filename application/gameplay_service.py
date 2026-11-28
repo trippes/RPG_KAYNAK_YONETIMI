@@ -328,6 +328,65 @@ class GameplayService:
     def is_tree_felled(self, tree_id: str) -> bool:
         return self._current_bundle().felled_trees.is_felled(tree_id)
 
+    def _wooden_floor_placement_request(self, actor_id: str, position):
+        """Build a validated one-cell wooden-floor placement request."""
+        from .construction_placement import ConstructionPlacementRequest
+        from .content_pack import load_structure_part_catalog
+
+        bundle = self._current_bundle()
+        self._require_actor_in_active_world(bundle, actor_id)
+        runtime = bundle.hex_world_runtime
+        if runtime is None:
+            raise GameplayServiceError("An initialized hex world is required for construction.")
+        catalog = load_structure_part_catalog(
+            package_path=getattr(self, "_content_package_path", None)
+        )
+        part = catalog.part("wooden_floor_panel")
+        if part is None:
+            raise GameplayServiceError("The active content package has no wooden floor definition.")
+        return ConstructionPlacementRequest.from_part_definition(
+            part, position, actor_id, requires_support=True,
+        )
+
+    def preview_wooden_floor_placement(self, actor_id: str, position):
+        """Preview a wooden floor panel without changing inventory or world state."""
+        from .construction_placement import ConstructionPlacementService
+
+        bundle = self._current_bundle()
+        request = self._wooden_floor_placement_request(actor_id, position)
+        runtime = bundle.hex_world_runtime
+        return ConstructionPlacementService(
+            lambda: runtime.construction_snapshot(position.map_id),
+            runtime,
+        ).preview(request)
+
+    def place_wooden_floor(
+        self, actor_id: str, inventory_id: str, position,
+    ):
+        """Place one wooden floor panel; consume it only when the runtime commit succeeds."""
+        from .construction_placement import ConstructionPlacementService
+
+        bundle = self._current_bundle()
+        inventory = self._inventory_for_actor(bundle, actor_id, inventory_id)
+        if inventory.item_quantity("wooden_floor_panel") < 1:
+            raise GameplayServiceError("A wooden floor panel is required.")
+        request = self._wooden_floor_placement_request(actor_id, position)
+        runtime = bundle.hex_world_runtime
+        item_state = inventory.item_snapshot()
+        inventory.remove_item("wooden_floor_panel", 1)
+        try:
+            result = ConstructionPlacementService(
+                lambda: runtime.construction_snapshot(position.map_id),
+                runtime,
+            ).try_commit(request)
+            if not result.valid:
+                inventory._restore_item_snapshot(item_state)
+            return result
+        except Exception:
+            inventory._restore_item_snapshot(item_state)
+            raise
+
+
     def __init__(self, application: GameApplication) -> None:
         if not isinstance(application, GameApplication):
             raise TypeError("application must be GameApplication.")
