@@ -604,7 +604,15 @@ class GameWindow:
         return True
 
     def _handle_window_result(self, result, window_id):
-        if result in self.window_manager.windows:
+        if result == "place_item:wooden_floor_panel":
+            self.window_manager.close(window_id)
+            world = self.screens.get(self.gameplay_screen)
+            begin = getattr(world, "begin_wooden_floor_placement", None)
+            if callable(begin):
+                begin()
+            else:
+                self._set_notice("Yerleştirme modu açılamadı.", "error")
+        elif result in self.window_manager.windows:
             self.window_manager.open(result)
         elif result in {"main", "world"}:
             self.window_manager.close(window_id)
