@@ -33,6 +33,8 @@ class InventoryScreen:
         self.drag_moved = False
         self.viewport_width = 912
         self.viewport_height = 438
+        self.context_menu_position = None
+        self.context_menu_item_id = None
 
     def set_viewport(self, width, height):
         self.viewport_width = max(1, int(width))
@@ -183,6 +185,28 @@ class InventoryScreen:
         return self.service.item(entry_id) if kind == "item" else None
 
     def handle(self, state):
+        if state.mouse_right_clicked and state.mouse_pos is not None:
+            slot = self._slot_at(state.mouse_pos)
+            entries = self._slot_entries()
+            self.context_menu_position = None
+            self.context_menu_item_id = None
+            if slot is not None and slot < len(entries) and entries[slot] is not None:
+                kind, entry_id, _amount = entries[slot]
+                self.selected = slot
+                if kind == "item" and entry_id == "wooden_floor_panel":
+                    self.context_menu_item_id = entry_id
+                    self.context_menu_position = state.mouse_pos
+            return None
+        if state.mouse_clicked and self.context_menu_position is not None:
+            x, y = self.context_menu_position
+            if x <= state.mouse_pos[0] <= x + 150 and y <= state.mouse_pos[1] <= y + 34:
+                item_id = self.context_menu_item_id
+                self.context_menu_position = None
+                self.context_menu_item_id = None
+                if item_id == "wooden_floor_panel":
+                    return "place_item:wooden_floor_panel"
+            self.context_menu_position = None
+            self.context_menu_item_id = None
         if state.pressed("left"):
             self.tab = (self.tab - 1) % len(self.TABS)
         if state.pressed("right"):
@@ -389,6 +413,11 @@ class InventoryScreen:
             renderer.pg.Rect(grid_rect.x + 8, footer_y + 22, bar_width, 8),
             min(1.0, snapshot.weight / 80.0), GOLD,
         )
+        if self.context_menu_position is not None:
+            menu_x, menu_y = self.context_menu_position
+            menu_rect = renderer.pg.Rect(menu_x, menu_y, 150, 34)
+            renderer.panel(menu_rect, (28, 35, 49), HIGHLIGHT)
+            renderer.text("Yerleştir", menu_x + 10, menu_y + 9, GOLD)
         activity = self.service.actor_activity(self.service.player_actor_id)
         if activity is not None and activity.state == "running" and activity.end_tick is not None:
             remaining = max(0, activity.end_tick - self.service.state().simulation_tick)
