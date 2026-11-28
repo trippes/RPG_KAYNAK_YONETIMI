@@ -8,7 +8,13 @@
         "shape_kind": "rectangle",
         "width": 2,
         "depth": 2,
-        "height": 0.2
+        "height": 0.2,
+        "footprint_local_points": [
+          {
+            "x": 0,
+            "y": 0
+          }
+        ]
       },
       "orientation_policy": "quarter_turn",
       "vertical_policy": "ground",
