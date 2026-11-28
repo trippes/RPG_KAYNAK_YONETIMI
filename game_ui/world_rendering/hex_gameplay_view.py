@@ -97,6 +97,10 @@ class HexGameplayView:
         )
         self._physics_accumulator = 0.0
         self._manual_directions = ()
+        self._floor_placement_active = False
+        self._floor_placement_position = None
+        self._floor_placement_result = None
+        self.placement_message = ""
         self._visual_map_id = None
         self._visual_cell = None
         self._visual_position = None
@@ -672,6 +676,29 @@ class HexGameplayView:
             )
         renderer.text("DEBUG F3: Çarpışma alanları + iskeletler", panel.x + 16, panel.y + 34)
 
+    def begin_wooden_floor_placement(self):
+        """Enter the single-item wooden floor placement mode."""
+        self._floor_placement_active = True
+        self._floor_placement_position = None
+        self._floor_placement_result = None
+        self.placement_message = ""
+
+    def _update_floor_placement_preview(self, position):
+        from core.domain.spatial import ConstructionPosition, axial_to_world_point
+
+        runtime = self.service.hex_world_runtime
+        player = runtime.entity(self.service.player_actor_id)
+        snapshot = runtime.construction_snapshot(player.position.map_id)
+        cell = self.transform.screen_to_axial(*position)
+        construction_position = ConstructionPosition(
+            player.position.map_id,
+            axial_to_world_point(cell, snapshot.hex_size, snapshot.origin),
+        )
+        self._floor_placement_position = construction_position
+        self._floor_placement_result = self.service.preview_wooden_floor_placement(
+            self.service.player_actor_id, construction_position,
+        )
+
     def handle(self, state) -> str | None:
         self._manual_directions = ()
         runtime = self.service.hex_world_runtime
@@ -687,6 +714,38 @@ class HexGameplayView:
                 min(self.MAX_ZOOM, self.zoom + state.mouse_wheel * self.ZOOM_STEP),
             )
         self.mouse_position = state.mouse_pos
+        if self._floor_placement_active:
+            if state.pressed("back") or state.mouse_right_clicked:
+                self._floor_placement_active = False
+                self._floor_placement_position = None
+                self._floor_placement_result = None
+                return None
+            if state.mouse_pos is not None and self._panel is not None and self._panel.collidepoint(state.mouse_pos):
+                try:
+                    self._update_floor_placement_preview(state.mouse_pos)
+                except (KeyError, RuntimeError, ValueError) as error:
+                    self._floor_placement_result = None
+                    self.placement_message = str(error)
+            if state.mouse_clicked and state.mouse_pos is not None and self._panel is not None and self._panel.collidepoint(state.mouse_pos):
+                if self._floor_placement_position is None:
+                    return None
+                try:
+                    result = self.service.place_wooden_floor(
+                        self.service.player_actor_id,
+                        self.service.player_inventory_id,
+                        self._floor_placement_position,
+                    )
+                    if result.valid:
+                        self._floor_placement_active = False
+                        self._floor_placement_position = None
+                        self._floor_placement_result = None
+                        return "floor_placed"
+                    self.placement_message = "Bu altıgen hücreye zemin yerleştirilemez: " + ", ".join(reason.value for reason in result.reasons)
+                    return "floor_placement_failed"
+                except (KeyError, RuntimeError, ValueError) as error:
+                    self.placement_message = str(error)
+                    return "floor_placement_failed"
+            return None
         if state.pressed("debug_view"):
             self.debug_overlay_enabled = not self.debug_overlay_enabled
 
@@ -1186,6 +1245,20 @@ class HexGameplayView:
                     floor_draw.polygon(surface, (105, 72, 43), polygon)
                     floor_draw.polygon(surface, (174, 132, 82), polygon, 2)
 
+            if self._floor_placement_active and self._floor_placement_result is not None:
+                valid = self._floor_placement_result.valid
+                preview_color = (75, 190, 105) if valid else (205, 70, 65)
+                for cell in self._floor_placement_result.footprint_cells:
+                    center = self.transform.axial_to_screen(cell)
+                    preview_radius = self.HEX_SIZE * self.zoom
+                    polygon = [
+                        (
+                            round(center[0] + math.cos(math.radians(30 + index * 60)) * preview_radius),
+                            round(center[1] + math.sin(math.radians(30 + index * 60)) * preview_radius),
+                        )
+                        for index in range(6)
+                    ]
+                    floor_draw.polygon(surface, preview_color, polygon, 3)
             terrain_ms = (perf_counter_ns() - terrain_started) / 1_000_000.0
 
             self._ensure_scene_pipeline(renderer)
