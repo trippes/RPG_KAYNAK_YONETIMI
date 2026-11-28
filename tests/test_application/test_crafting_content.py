@@ -13,6 +13,16 @@ class TestCraftingContent(unittest.TestCase):
         _facilities, recipes = load_production_definitions(package_path=PACKAGE)
         by_id = {recipe.recipe_id: recipe for recipe in recipes}
         self.assertEqual(by_id["wooden_plank"].item_outputs, (("wooden_plank", 1),))
+        log_to_wood = by_id["log_to_wood"]
+        self.assertEqual(log_to_wood.item_inputs, (("log", 1),))
+        self.assertEqual(
+            tuple((resource.value, quantity.value, quantity.unit.value)
+                  for resource, quantity in log_to_wood.outputs),
+            (("wood", 10, "item"),),
+        )
+        self.assertEqual(log_to_wood.processing_time.value, 60)
+        self.assertEqual(log_to_wood.facility_type, "workbench")
+        self.assertEqual(log_to_wood.required_capabilities, ("woodworking",))
         self.assertEqual(by_id["wooden_floor_panel"].structure_part_bindings, (("wooden_floor_panel", "wooden_floor_panel"),))
         catalog = load_structure_part_catalog(package_path=PACKAGE)
         self.assertIsNotNone(catalog.part("wooden_floor_panel"))
