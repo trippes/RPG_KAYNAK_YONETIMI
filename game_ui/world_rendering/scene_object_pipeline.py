@@ -24,8 +24,11 @@ class SceneObjectPipeline:
         if self.catalog is None or self.placements is None:
             return
 
+        # Tree art is drawn procedurally by SceneObjectRenderer. Do not load
+        # legacy tree PNGs into the image cache.
         used_asset_ids = {
             placement.asset_id for placement in self.placements.placements
+            if placement.kind != "tree"
         }
         for asset_id in sorted(used_asset_ids):
             source = self.catalog.resolve_path(asset_id)
