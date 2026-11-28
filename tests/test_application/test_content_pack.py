@@ -52,10 +52,10 @@ class TestContentPack(unittest.TestCase):
             {"item_id": "iron", "quantity": 20},
         ])
         items = load_item_definitions(package_path=PACKAGE)
-        self.assertEqual(tuple(item.item_id for item in items), ("old_copper_ring", "wooden_plank", "nail", "hinge", "wooden_floor_panel", "wooden_wall_panel", "wooden_post", "wooden_door", "wooden_window", "wooden_roof_panel", "iron", "log"))
+        self.assertEqual(tuple(item.item_id for item in items), ("old_copper_ring", "wooden_plank", "nail", "hinge", "wooden_floor_panel", "wooden_wall_panel", "wooden_post", "wooden_door", "wooden_window", "wooden_roof_panel", "iron", "wood"))
         facilities, recipes = load_production_definitions(package_path=PACKAGE)
         self.assertEqual(tuple(facility.facility_id for facility in facilities), ("village-workbench",))
-        self.assertEqual(tuple(recipe.recipe_id for recipe in recipes), ("wooden_plank", "iron_nails", "iron_hinge", "wooden_floor_panel", "wooden_wall_panel", "wooden_post", "wooden_door", "wooden_window", "wooden_roof_panel"))
+        self.assertEqual(tuple(recipe.recipe_id for recipe in recipes), ("wooden_plank", "iron_nails", "iron_hinge", "log_to_wood", "wooden_floor_panel", "wooden_wall_panel", "wooden_post", "wooden_door", "wooden_window", "wooden_roof_panel"))
         self.assertEqual(load_quest_definitions(package_path=PACKAGE), ())
         resources = load_resource_definitions(package_path=PACKAGE)
         self.assertEqual(tuple(node["id"] for node in resources), ("herb_patch_01", "iron_vein_01"))
