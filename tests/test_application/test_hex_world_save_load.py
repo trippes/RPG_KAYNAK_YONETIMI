@@ -13,7 +13,7 @@ from application.content_loader import load_content_package
 from application.hex_world_runtime import HexWorldRuntime
 from core.domain.spatial import (
     ConstructionPosition, EntityPosition, HexCoord, LocalHexPosition,
-    MovementProfile, WorldPoint, axial_to_world_point,
+    MovementProfile, axial_to_world_point,
 )
 from application.hex_world_runtime import HexWorldStructurePlacement
 from core.foundation import WorldId
