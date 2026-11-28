@@ -62,6 +62,13 @@ class PygameMovementInput:
             elif event_type == focus_gained:
                 self._focused = True
 
+    def is_key_held(self, *constant_names: str) -> bool:
+        """Return whether one of the named keys is currently held while focused."""
+        if not self._focused:
+            return False
+        keys = self._key_state_provider()
+        return self._held(keys, *constant_names)
+
     def read_intent(self) -> MovementIntent:
         if not self._focused:
             return MovementIntent()
