@@ -426,7 +426,7 @@ class WindowManager:
                 return True
 
         if state.mouse_pos is not None and (
-            state.mouse_button_down or state.mouse_clicked
+            state.mouse_button_down or state.mouse_clicked or state.mouse_right_clicked
         ):
             window = self._top_at(state.mouse_pos)
             if window is not None:
