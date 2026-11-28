@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from application import GameSaveDocument, GameSaveFileAdapter, SaveJsonCodec, HexWorldSnapshot
+from application import GameSaveDocument, GameSaveFileAdapter, SaveJsonCodec, HexWorldSnapshot, FelledTreeSnapshot
 from core.foundation import WorldId
 from application.migrations import migrate_save_data
 from application.save_file_adapter import SaveFileWriteError
@@ -88,7 +88,7 @@ class TestUnifiedSaveDocument(unittest.TestCase):
         data = document.to_dict()
 
         self.assertEqual(data["schema"], "rpg-game-save")
-        self.assertEqual(data["schema_version"], 3)
+        self.assertEqual(data["schema_version"], 4)
         self.assertEqual(data["core"]["schema"], "rpg-core")
         self.assertEqual(data["gameplay"]["schema"], "rpg-gameplay")
 
@@ -105,6 +105,34 @@ class TestUnifiedSaveDocument(unittest.TestCase):
 
         self.assertEqual(decoded.hex_world, snapshot)
         self.assertIsNone(GameSaveDocument.from_dict(document.to_dict()).hex_world)
+
+    def test_felled_tree_snapshot_is_optional_and_round_trips(self):
+        document = self._document()
+        snapshot = FelledTreeSnapshot(("woodland-oak-east-01", "woodland-oak-west-01"))
+        with_tree_state = GameSaveDocument(
+            core=document.core,
+            gameplay=document.gameplay,
+            tree_state=snapshot,
+        )
+
+        decoded = SaveJsonCodec.decode(SaveJsonCodec.encode(with_tree_state))
+
+        self.assertEqual(decoded.tree_state, snapshot)
+        self.assertIsNone(GameSaveDocument.from_dict(document.to_dict()).tree_state)
+
+    def test_felled_tree_snapshot_rejects_duplicate_or_unsorted_ids(self):
+        data = self._document().to_dict()
+        data["tree_state"] = {
+            "schema": "rpg-felled-tree-state",
+            "schema_version": 1,
+            "felled_tree_ids": ["tree_b", "tree_a"],
+        }
+        with self.assertRaises(ValueError):
+            GameSaveDocument.from_dict(data)
+
+        data["tree_state"]["felled_tree_ids"] = ["tree_a", "tree_a"]
+        with self.assertRaises(ValueError):
+            GameSaveDocument.from_dict(data)
 
     def test_quest_graph_progress_is_optional_and_round_trips(self):
         document = self._document()
@@ -133,7 +161,7 @@ class TestUnifiedSaveDocument(unittest.TestCase):
             GameSaveDocument.from_dict(data)
 
         data = self._document().to_dict()
-        data["schema_version"] = 4
+        data["schema_version"] = 5
         with self.assertRaises(UnsupportedSaveSchemaError):
             GameSaveDocument.from_dict(data)
 
@@ -410,9 +438,10 @@ class TestUnifiedSaveDocument(unittest.TestCase):
         migrated = GameSaveDocument.from_dict(data)
 
         self.assertEqual(data["schema_version"], 1)
-        self.assertEqual(migrated.schema_version, 3)
+        self.assertEqual(migrated.schema_version, 4)
         self.assertIsNone(migrated.containers)
         self.assertIsNone(migrated.hex_world)
+        self.assertIsNone(migrated.tree_state)
 
     def test_legacy_version_zero_envelope_migrates_without_mutating_input(self):
         data = self._document().to_dict()
@@ -441,7 +470,7 @@ class TestUnifiedSaveDocument(unittest.TestCase):
 
         migrated = migrate_save_data(original)
 
-        self.assertEqual(migrated["schema_version"], 3)
+        self.assertEqual(migrated["schema_version"], 4)
         self.assertIsNone(migrated["hex_world"])
         self.assertEqual(migrated["social"], original["social"])
         self.assertEqual(original["social"]["npcs"][0]["position"], {"x": 0, "y": 0})
