@@ -306,6 +306,53 @@ class HexWorldRuntime:
         self._state_revision += 1
         return True
 
+    @_runtime_state_locked
+    def restore_structure_placements(self, placements) -> None:
+        """Restore persisted structure placements after validating all spatial references."""
+        records = tuple(placements)
+        if self._structure_placements:
+            raise RuntimeError("Structure restore target must be empty.")
+        if any(not isinstance(item, HexWorldStructurePlacement) for item in records):
+            raise TypeError("placements must contain HexWorldStructurePlacement values.")
+        ids = [item.structure_id for item in records]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Duplicate structure placement IDs.")
+        staged_cells = {}
+        for item in records:
+            map_id = item.position.map_id
+            map_definition = self.map_definition(map_id)
+            if item.created_by_actor_id not in self._entities:
+                raise ValueError(f"Structure actor owner is missing: {item.created_by_actor_id}")
+            if not map_definition.has_cell(
+                LocalHexPosition.from_hex_coord(
+                    world_point_to_hex(item.position.point, self.HEX_SIZE)
+                )
+            ):
+                raise ValueError("Structure anchor is outside the map valid_cells mask.")
+            for cell in item.footprint_cells:
+                local = LocalHexPosition.from_hex_coord(cell)
+                if not map_definition.has_cell(local) or map_definition.is_blocked(local):
+                    raise ValueError("Structure footprint is outside walkable map cells.")
+                if any(
+                    occupant.position.map_id == map_id and occupant.position.cell == local
+                    for occupant in self._occupancy.snapshot()
+                ):
+                    raise ValueError("Structure footprint overlaps a spatial occupant.")
+                key = (map_id, cell)
+                if key in staged_cells:
+                    raise ValueError("Structure footprints overlap.")
+                staged_cells[key] = item.structure_id
+        self._structure_placements = {item.structure_id: item for item in records}
+        self._structure_cells = staged_cells
+        numeric_ids = [
+            int(value.rsplit("-", 1)[1])
+            for value in ids
+            if value.startswith("structure-") and value.rsplit("-", 1)[1].isdigit()
+        ]
+        self._next_structure_id = max(numeric_ids, default=0) + 1
+        if records:
+            self._state_revision += 1
+
     def map_definition(self, map_id: str) -> HexMapDefinition:
         try:
             return self._maps[map_id]
