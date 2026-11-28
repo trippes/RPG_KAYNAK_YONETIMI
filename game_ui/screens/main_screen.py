@@ -87,6 +87,12 @@ class MainScreen:
             self.selected_interaction_target_id = getattr(
                 self._view(), "selected_interaction_target_id", None,
             )
+            if result == "floor_placed":
+                self.notice = "Ahşap zemin yerleştirildi."
+                return None
+            if result == "floor_placement_failed":
+                self.notice = getattr(self._view(), "placement_message", "Zemin yerleştirilemedi.")
+                return None
             if result == "dialogue":
                 self.selected_npc_id = self._view().selected_npc_id
                 self.selected_scene_object_id = None
@@ -129,6 +135,10 @@ class MainScreen:
             ):
                 return result
         return None
+
+    def begin_wooden_floor_placement(self):
+        self._view().begin_wooden_floor_placement()
+        self.notice = "Ahşap zemin: uygun altıgen hücreye sol tıkla. İptal: sağ tık / Esc."
 
     def render(self, renderer):
         if self._runtime() is not None and self._view().render(renderer):
