@@ -18,7 +18,6 @@ from application import (
     WorldActorRegistry,
 )
 from core.application import GameSession
-from character import ItemDefinition
 from resources import (
     Inventory,
     ProductionJobManager,
@@ -417,7 +416,7 @@ class TestActorSystem(unittest.TestCase):
         cancelled = self.service.cancel_activity("fell-cancel", "player cancelled")
         self.assertEqual(cancelled.state, ActivityState.CANCELLED.value)
         self.service.advance_game_time(108_000)
-        self.assertEqual(self.inventory.get(ResourceType("log")), 0)
+        self.assertIsNone(self.inventory.get(ResourceType("log")) )
         self.assertFalse(
             self.application.holder.current.felled_trees.is_felled(
                 "woodland-oak-west-01",
