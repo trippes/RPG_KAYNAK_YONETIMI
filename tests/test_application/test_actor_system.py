@@ -381,6 +381,31 @@ class TestActorSystem(unittest.TestCase):
         )
         self.assertIsNone(self.service.actor("lumberjack").activity_id)
 
+    def test_running_tree_felling_restores_and_completes_after_save_load(self):
+        self.service.register_actor("lumberjack", "worker", inventory_id="main")
+        self.service.start_tree_felling(
+            "lumberjack", "woodland-oak-west-01", "main", "fell-save-load",
+        )
+        self.service.advance_game_time(54_000)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "tree-felling-save.json"
+            self.service.save(path)
+            self.service.load(path)
+
+        restored = self.service.activity("fell-save-load")
+        self.assertEqual(restored.state, ActivityState.RUNNING.value)
+        self.assertEqual(restored.remaining_ticks, 54_000)
+        self.service.advance_game_time(54_000)
+
+        bundle = self.application.holder.current
+        self.assertEqual(bundle.inventories["main"].item_quantity("log"), 1)
+        self.assertTrue(bundle.felled_trees.is_felled("woodland-oak-west-01"))
+        self.assertEqual(
+            self.service.activity("fell-save-load").state,
+            ActivityState.COMPLETED.value,
+        )
+
     def test_cancelled_tree_felling_does_not_award_log_or_fell_tree(self):
         self.service.register_actor("lumberjack", "worker", inventory_id="main")
         self.service.start_tree_felling(
