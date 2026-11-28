@@ -670,6 +670,31 @@ class HexGameplayView:
                 else:
                     self.selected_scene_object_id = scene_object.object_id
                     return "inspect"
+            elif scene_object is not None and scene_object.kind == "tree":
+                if self.service.is_tree_felled(scene_object.object_id):
+                    self.selected_scene_object_id = scene_object.object_id
+                    return "inspect"
+                tree_cell = LocalHexPosition.from_hex_coord(
+                    world_point_to_hex(
+                        WorldPoint(scene_object.world_x, scene_object.world_y),
+                        runtime.HEX_SIZE,
+                    )
+                )
+                actor_cell = player.position.cell
+                distance = (
+                    abs(actor_cell.q - tree_cell.q)
+                    + abs(actor_cell.r - tree_cell.r)
+                    + abs(
+                        actor_cell.q + actor_cell.r
+                        - tree_cell.q - tree_cell.r
+                    )
+                ) // 2
+                if distance <= 1:
+                    self.context_menu_target_kind = "tree"
+                    self.context_menu_target_id = scene_object.object_id
+                else:
+                    self.selected_scene_object_id = scene_object.object_id
+                    return "inspect"
             elif scene_object is not None:
                 self.selected_scene_object_id = scene_object.object_id
                 return "inspect"
@@ -761,6 +786,9 @@ class HexGameplayView:
                     if target_kind == "resource_node":
                         self.selected_interaction_target_id = target_id
                         return "gather"
+                    if target_kind == "tree":
+                        self.selected_interaction_target_id = target_id
+                        return "tree_fell"
                     if target_kind == "container":
                         return f"container:{target_id}"
                     if target_kind == "door":
@@ -1086,6 +1114,11 @@ class HexGameplayView:
                 for scene_object in self._scene_pipeline.objects_for_map(
                     player.position.map_id
                 ):
+                    if (
+                        scene_object.kind == "tree"
+                        and self.service.is_tree_felled(scene_object.object_id)
+                    ):
+                        continue
                     foot = self.transform.world_to_screen(
                         scene_object.world_x, scene_object.world_y
                     )
