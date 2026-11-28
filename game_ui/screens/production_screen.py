@@ -140,6 +140,15 @@ class ProductionScreen:
 
     def handle(self, state):
         self._frame_snapshot = None
+
+        # Üretim ve toplama faaliyetleri aynı canonical simulation tick'iyle ilerler.
+        if state.pressed("wait"):
+            try:
+                self.service.advance_by(1)
+                self.message = "Zaman ilerletildi."
+            except (ValueError, RuntimeError) as error:
+                self.message = f"Zaman ilerletilemedi: {error}"
+
         recipes = self._get_recipes()
 
         if not recipes:
