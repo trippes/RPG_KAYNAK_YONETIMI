@@ -107,6 +107,17 @@ class MainScreen:
                 self.context_menu_position = None
                 self.notice = "Yoldaş komutu uygulandı."
                 return "companion_command"
+            if result == "tree_fell":
+                try:
+                    self.service.start_tree_felling(
+                        self.service.player_actor_id,
+                        self.selected_interaction_target_id,
+                        self.service.player_inventory_id,
+                    )
+                    self.notice = "Ağaç kesiliyor."
+                except (KeyError, ValueError, RuntimeError) as error:
+                    self.notice = str(error)
+                return "tree_felling_started"
             if result in {"world_target_menu", "gather", "inspect_target"}:
                 if result == "inspect_target":
                     self.notice = (
@@ -132,6 +143,33 @@ class MainScreen:
                 )
             if self.notice is not None:
                 renderer.text(self.notice, 28, 58)
+            active_tree_activity = next(
+                (
+                    activity for activity in self.service.activities_state()
+                    if activity.actor_id == self.service.player_actor_id
+                    and activity.activity_type == "tree_felling"
+                    and activity.state == "running"
+                ),
+                None,
+            )
+            if active_tree_activity is not None:
+                bar_x, bar_y, bar_width, bar_height = 28, 86, 240, 12
+                renderer.pg.draw.rect(
+                    renderer.surface, (34, 39, 34),
+                    renderer.pg.Rect(bar_x, bar_y, bar_width, bar_height),
+                )
+                renderer.pg.draw.rect(
+                    renderer.surface, (177, 139, 75),
+                    renderer.pg.Rect(
+                        bar_x, bar_y,
+                        max(0, round(bar_width * active_tree_activity.progress)),
+                        bar_height,
+                    ),
+                )
+                renderer.text(
+                    f"Ağaç kesiliyor: %{round(active_tree_activity.progress * 100)}",
+                    bar_x, bar_y + 16,
+                )
             if self.context_menu_position is not None and (
                 self.context_menu_npc_id is not None
                 or self.context_menu_target_kind is not None
@@ -150,6 +188,7 @@ class MainScreen:
                 else:
                     first_label = {
                         "resource_node": "Topla",
+                        "tree": "Ağacı kes",
                         "container": "Aç",
                         "door": "Kullan",
                         "structure": "Kullan",
