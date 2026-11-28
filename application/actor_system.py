@@ -576,7 +576,7 @@ class ActorActivityManager:
     def advance_to(self, tick) -> None:
         target = tick if isinstance(tick, Tick) else Tick(tick)
         for activity in tuple(self._activities.values()):
-            if activity.activity_type != "gather" or activity.state != ActivityState.RUNNING:
+            if activity.activity_type not in {"gather", "tree_felling"} or activity.state != ActivityState.RUNNING:
                 continue
             if activity.end_tick is None or activity.end_tick > target:
                 continue
