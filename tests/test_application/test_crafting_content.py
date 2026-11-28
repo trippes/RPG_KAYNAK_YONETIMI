@@ -12,14 +12,15 @@ class TestCraftingContent(unittest.TestCase):
     def test_demo_package_registers_intermediates_and_part_outputs(self):
         _facilities, recipes = load_production_definitions(package_path=PACKAGE)
         by_id = {recipe.recipe_id: recipe for recipe in recipes}
+        self.assertEqual(by_id["wooden_plank"].item_inputs, (("wood", 2),))
         self.assertEqual(by_id["wooden_plank"].item_outputs, (("wooden_plank", 1),))
         log_to_wood = by_id["log_to_wood"]
-        self.assertEqual(log_to_wood.item_inputs, (("log", 1),))
         self.assertEqual(
             tuple((resource.value, quantity.value, quantity.unit.value)
-                  for resource, quantity in log_to_wood.outputs),
-            (("wood", 10, "item"),),
+                  for resource, quantity in log_to_wood.inputs),
+            (("log", 1, "item"),),
         )
+        self.assertEqual(log_to_wood.item_outputs, (("wood", 10),))
         self.assertEqual(log_to_wood.processing_time.value, 60)
         self.assertEqual(log_to_wood.facility_type, "workbench")
         self.assertEqual(log_to_wood.required_capabilities, ("woodworking",))
