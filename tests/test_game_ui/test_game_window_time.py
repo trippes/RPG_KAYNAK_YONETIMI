@@ -67,7 +67,7 @@ class GameWindowTimeTests(unittest.TestCase):
         GameWindow._advance_active_time(window, 0.5)
 
         self.assertEqual(service.advances, [("shared", 1800)])
-        self.assertGreater(window._simulation_time_driver.fractional_ticks, 0.0)
+        self.assertEqual(window._simulation_time_driver.fractional_ticks, 0.0)
 
     def test_game_window_resets_fraction_while_paused(self):
         service = _TimedService()
