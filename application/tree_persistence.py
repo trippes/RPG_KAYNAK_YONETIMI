@@ -26,13 +26,19 @@ class FelledTreeSnapshot:
     def __post_init__(self) -> None:
         if self.schema != TREE_STATE_SCHEMA:
             raise TreePersistenceError("Unknown tree-state schema.")
-        if self.schema_version != TREE_STATE_SCHEMA_VERSION:
+        if (
+            isinstance(self.schema_version, bool)
+            or not isinstance(self.schema_version, int)
+            or self.schema_version != TREE_STATE_SCHEMA_VERSION
+        ):
             raise TreePersistenceError("Unsupported tree-state schema version.")
         try:
             registry = FelledTreeRegistry()
             registry.restore(self.felled_tree_ids)
         except (TreeStateError, TypeError) as error:
             raise TreePersistenceError("Invalid felled-tree IDs.") from error
+        if not isinstance(self.felled_tree_ids, tuple):
+            raise TreePersistenceError("felled_tree_ids must be an immutable tuple.")
         if registry.snapshot() != self.felled_tree_ids:
             raise TreePersistenceError("Felled-tree IDs must be sorted and unique.")
 
