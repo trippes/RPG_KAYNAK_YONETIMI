@@ -18,6 +18,7 @@ from application import (
     WorldActorRegistry,
 )
 from core.application import GameSession
+from character import ItemDefinition
 from resources import (
     Inventory,
     ProductionJobManager,
@@ -71,6 +72,12 @@ class TestActorSystem(unittest.TestCase):
             inventories={"main": inventory},
             recipes={"tool": recipe},
             facilities=facilities,
+            items={
+                "log": ItemDefinition(
+                    "log", "Kütük", weight=8.0, volume_liters=12.0,
+                    category="material", tags=("material", "wood", "crafting"),
+                ),
+            },
         )
         self.application = GameApplication(SessionHolder(bundle))
         self.service = GameplayService(self.application)
@@ -338,6 +345,57 @@ class TestActorSystem(unittest.TestCase):
         self.assertIs(self.application.holder.current, active)
         self.assertEqual(self.service.actor("worker").world_id, "world_actors")
 
+
+
+    def test_tree_felling_uses_fixed_30_minute_duration_and_awards_one_log(self):
+        self.service.register_actor("lumberjack", "worker", inventory_id="main")
+        activity = self.service.start_tree_felling(
+            "lumberjack", "woodland-oak-west-01", "main", "fell-1",
+        )
+        self.assertEqual(
+            activity.end_tick - activity.start_tick,
+            108_000,
+        )
+        self.assertEqual(activity.state, ActivityState.RUNNING.value)
+
+        self.service.advance_game_time(107_999)
+        self.assertEqual(
+            self.service.activity("fell-1").state,
+            ActivityState.RUNNING.value,
+        )
+        self.assertEqual(self.inventory.item_quantity("log"), 0)
+        self.assertFalse(
+            self.application.holder.current.felled_trees.is_felled(
+                "woodland-oak-west-01",
+            )
+        )
+
+        self.service.advance_game_time(1)
+        completed = self.service.activity("fell-1")
+        self.assertEqual(completed.state, ActivityState.COMPLETED.value)
+        self.assertEqual(self.inventory.item_quantity("log"), 1)
+        self.assertTrue(
+            self.application.holder.current.felled_trees.is_felled(
+                "woodland-oak-west-01",
+            )
+        )
+        self.assertIsNone(self.service.actor("lumberjack").activity_id)
+
+    def test_cancelled_tree_felling_does_not_award_log_or_fell_tree(self):
+        self.service.register_actor("lumberjack", "worker", inventory_id="main")
+        self.service.start_tree_felling(
+            "lumberjack", "woodland-oak-west-01", "main", "fell-cancel",
+        )
+        cancelled = self.service.cancel_activity("fell-cancel", "player cancelled")
+        self.assertEqual(cancelled.state, ActivityState.CANCELLED.value)
+        self.service.advance_game_time(108_000)
+        self.assertEqual(self.inventory.item_quantity("log"), 0)
+        self.assertFalse(
+            self.application.holder.current.felled_trees.is_felled(
+                "woodland-oak-west-01",
+            )
+        )
+        self.assertIsNone(self.service.actor("lumberjack").activity_id)
 
 if __name__ == "__main__":
     unittest.main()
