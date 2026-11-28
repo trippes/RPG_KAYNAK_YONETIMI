@@ -454,6 +454,30 @@ class ActorActivityManager:
             raise
         return activity.view()
 
+    def start_tree_felling(
+        self, activity_id, actor_id, tree_id, inventory_id, gameplay_service,
+    ):
+        """Start the shared, fixed-duration tree-felling activity."""
+        activity = self._create(
+            activity_id, actor_id, "tree_felling", tree_id,
+            inventory_id=inventory_id,
+        )
+        actor = self._actors._require(actor_id)
+        try:
+            actor.begin_activity(activity.activity_id)
+            activity.start()
+            activity.end_tick = (
+                self.runtime.current_tick
+                + Tick(gameplay_service.tree_felling_duration_ticks)
+            )
+            activity.gameplay_service = gameplay_service
+            self._bind_runtime()
+        except Exception as error:
+            activity.fail(str(error))
+            actor.clear_activity(activity.activity_id)
+            raise
+        return activity.view()
+
     def start_production(self, activity_id, actor_id, recipe_id, inventory_id, facility_id, gameplay_service):
         activity = self._create(
             activity_id, actor_id, "production", recipe_id,
@@ -536,7 +560,7 @@ class ActorActivityManager:
     def bind_gameplay_service(self, gameplay_service) -> None:
         """Reconnect restored gathering activities to the active service."""
         for activity in self._activities.values():
-            if activity.activity_type == "gather" and activity.state == ActivityState.RUNNING:
+            if activity.activity_type in {"gather", "tree_felling"} and activity.state == ActivityState.RUNNING:
                 activity.gameplay_service = gameplay_service
 
     def _create(self, activity_id, actor_id, activity_type, target_id, inventory_id=None, facility_id=None):
@@ -582,9 +606,14 @@ class ActorActivityManager:
                 continue
             actor = self._actors._require(activity.actor_id)
             try:
-                activity.gameplay_service.collect(
-                    activity.target_id, activity.inventory_id, activity.quantity,
-                )
+                if activity.activity_type == "gather":
+                    activity.gameplay_service.collect(
+                        activity.target_id, activity.inventory_id, activity.quantity,
+                    )
+                elif activity.activity_type == "tree_felling":
+                    activity.gameplay_service.complete_tree_felling(
+                        activity.target_id, activity.inventory_id,
+                    )
                 activity.complete(activity.end_tick)
             except Exception as error:
                 activity.fail(str(error))
