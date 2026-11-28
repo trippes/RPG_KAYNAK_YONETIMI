@@ -19,10 +19,11 @@ from .migrations import migrate_save_data
 from .container_persistence import ContainerSnapshot
 from .lock_persistence import LockSnapshot
 from .hex_world_persistence import HexWorldSnapshot
+from .tree_persistence import FelledTreeSnapshot
 
 
 SAVE_SCHEMA = "rpg-game-save"
-SAVE_SCHEMA_VERSION = 3
+SAVE_SCHEMA_VERSION = 4
 
 
 class SaveDocumentError(PersistenceSchemaError):
@@ -52,6 +53,7 @@ class GameSaveDocument:
     locks: LockSnapshot | None = None
     quest_graph_progress: Mapping[str, object] | None = None
     hex_world: HexWorldSnapshot | None = None
+    tree_state: FelledTreeSnapshot | None = None
 
     def __post_init__(self) -> None:
         if self.schema != SAVE_SCHEMA:
@@ -92,6 +94,8 @@ class GameSaveDocument:
             raise TypeError("quest_graph_progress must be a mapping or None.")
         if self.hex_world is not None and not isinstance(self.hex_world, HexWorldSnapshot):
             raise TypeError("hex_world must be HexWorldSnapshot or None.")
+        if self.tree_state is not None and not isinstance(self.tree_state, FelledTreeSnapshot):
+            raise TypeError("tree_state must be FelledTreeSnapshot or None.")
         if self.core.simulation_tick.value != self.gameplay.simulation_tick:
             raise SaveDocumentError("Core/gameplay simulation tick mismatch.")
 
@@ -124,6 +128,8 @@ class GameSaveDocument:
             result["quest_graph_progress"] = dict(self.quest_graph_progress)
         if self.hex_world is not None:
             result["hex_world"] = self.hex_world.to_dict()
+        if self.tree_state is not None:
+            result["tree_state"] = self.tree_state.to_dict()
         return result
 
     @classmethod
@@ -138,7 +144,7 @@ class GameSaveDocument:
             raise SaveDocumentError(
                 f"Game save document is missing required fields: {sorted(missing)}"
             )
-        unexpected = set(data) - required - {"production", "actors", "characters", "quests", "economy", "social", "combat", "containers", "locks", "quest_graph_progress", "hex_world"}
+        unexpected = set(data) - required - {"production", "actors", "characters", "quests", "economy", "social", "combat", "containers", "locks", "quest_graph_progress", "hex_world", "tree_state"}
         if unexpected:
             raise SaveDocumentError(
                 f"Game save document contains unknown fields: {sorted(unexpected)}"
@@ -195,6 +201,10 @@ class GameSaveDocument:
             HexWorldSnapshot.from_dict(data["hex_world"])
             if data.get("hex_world") is not None else None
         )
+        tree_state = (
+            FelledTreeSnapshot.from_dict(data["tree_state"])
+            if data.get("tree_state") is not None else None
+        )
         return cls(
             core=core,
             gameplay=gameplay,
@@ -209,6 +219,7 @@ class GameSaveDocument:
             locks=locks,
             quest_graph_progress=quest_graph_progress,
             hex_world=hex_world,
+            tree_state=tree_state,
             schema=data["schema"],
             schema_version=version,
         )
