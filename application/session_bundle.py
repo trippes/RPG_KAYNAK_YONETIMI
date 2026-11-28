@@ -20,6 +20,7 @@ from quests import QuestLog, QuestGraph, QuestGraphProgress
 from economy import Economy
 from .social_runtime import SocialRuntime
 from .combat_runtime import CombatRuntime
+from .tree_state import FelledTreeRegistry
 from .hex_world_runtime import HexWorldRuntimeOwner
 
 
@@ -54,6 +55,7 @@ remain mutable domain objects by design; this is not deep immutability.
     containers: ContainerManager | None = None
     locks: LockManager | None = None
     hex_world_runtime_owner: HexWorldRuntimeOwner = field(default_factory=HexWorldRuntimeOwner)
+    felled_trees: FelledTreeRegistry | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.session, GameSession):
@@ -91,6 +93,10 @@ remain mutable domain objects by design; this is not deep immutability.
         if not isinstance(self.containers, ContainerManager):
             raise TypeError("containers must be ContainerManager.")
         self.containers.bind_catalogs(self.items, self.resource_definitions)
+        if self.felled_trees is None:
+            object.__setattr__(self, "felled_trees", FelledTreeRegistry())
+        if not isinstance(self.felled_trees, FelledTreeRegistry):
+            raise TypeError("felled_trees must be FelledTreeRegistry.")
         if not isinstance(self.hex_world_runtime_owner, HexWorldRuntimeOwner):
             raise TypeError("hex_world_runtime_owner must be HexWorldRuntimeOwner.")
         if self.locks is None:
@@ -322,6 +328,7 @@ class SessionHolder:
             or first.combat is second.combat
             or first.quest_graph_progress is second.quest_graph_progress
             or first.hex_world_runtime_owner is second.hex_world_runtime_owner
+            or first.felled_trees is second.felled_trees
             or (
                 first.hex_world_runtime is not None
                 and first.hex_world_runtime is second.hex_world_runtime
