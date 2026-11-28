@@ -312,8 +312,6 @@ class GameplayService:
         if not isinstance(tree_id, str) or not tree_id.strip():
             raise ValueError("tree_id must be a non-empty string.")
         self._inventory_for_actor(bundle, actor_id, inventory_id)
-        if "log" not in bundle.items:
-            raise GameplayServiceError("The content package does not define the 'log' item.")
         if bundle.felled_trees.is_felled(tree_id):
             raise GameplayServiceError(f"Tree has already been felled: {tree_id}")
         return bundle.actor_activities.start_tree_felling(
@@ -324,10 +322,8 @@ class GameplayService:
         """Commit the one-log reward and felled state exactly once."""
         bundle = self._current_bundle()
         inventory = self._inventory(bundle, inventory_id)
-        if "log" not in bundle.items:
-            raise GameplayServiceError("The content package does not define the 'log' item.")
         if bundle.felled_trees.mark_felled(tree_id):
-            inventory.add_item("log", 1)
+            inventory.add(ResourceType("log"), Quantity(1, ResourceUnit.ITEM))
 
     def is_tree_felled(self, tree_id: str) -> bool:
         return self._current_bundle().felled_trees.is_felled(tree_id)
@@ -1888,7 +1884,7 @@ class GameplayService:
             tuple((resource.value, quantity.value, quantity.unit.value)
                   for resource, quantity in inventory.snapshot()),
             inventory.item_snapshot(),
-            inventory.total_weight(bundle.items),
+            inventory.total_weight(bundle.items, bundle.resource_definitions),
         )
 
     def consume_item(self, actor_id: str, inventory_id: str, resource_id: str) -> int:
