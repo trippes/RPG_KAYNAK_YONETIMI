@@ -399,12 +399,14 @@ class TestActorSystem(unittest.TestCase):
         self.service.advance_game_time(54_000)
 
         bundle = self.application.holder.current
+        completed = self.service.activity("fell-save-load")
+        self.assertEqual(
+            completed.state,
+            ActivityState.COMPLETED.value,
+            f"Restored tree-felling activity did not complete: {completed}",
+        )
         self.assertEqual(bundle.inventories["main"].item_quantity("log"), 1)
         self.assertTrue(bundle.felled_trees.is_felled("woodland-oak-west-01"))
-        self.assertEqual(
-            self.service.activity("fell-save-load").state,
-            ActivityState.COMPLETED.value,
-        )
 
     def test_cancelled_tree_felling_does_not_award_log_or_fell_tree(self):
         self.service.register_actor("lumberjack", "worker", inventory_id="main")
