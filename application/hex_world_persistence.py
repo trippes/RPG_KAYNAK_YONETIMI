@@ -276,8 +276,14 @@ class HexWorldSnapshot:
         version = data.get("schema_version")
         if type(version) is not int or version not in {1, 2, HEX_WORLD_SCHEMA_VERSION}:
             raise HexWorldPersistenceError("Unsupported hex-world snapshot version.")
-        if set(data) != (expected if version >= 3 else expected_v2):
-            raise HexWorldPersistenceError("Hex-world snapshot has missing or unknown fields.")
+        fields = set(data)
+        if version >= 3:
+            if fields != expected:
+                raise HexWorldPersistenceError("Hex-world snapshot has missing or unknown fields.")
+        elif fields not in (expected_v2, expected) or (
+            "structures" in fields and data["structures"] != []
+        ):
+            raise HexWorldPersistenceError("Legacy hex-world snapshots cannot contain structures.")
         world_value = data.get("world_id")
         if not isinstance(world_value, str) or not world_value.strip():
             raise HexWorldPersistenceError("world_id must be a non-empty string.")
@@ -467,7 +473,7 @@ class HexWorldSnapshot:
 
         The snapshot intentionally contains no collider data. Production restore
         callers pass the already-restored NPCRegistry so immutable physics
-        definitions reconstruct broadphase bounds without changing schema v2.
+        definitions reconstruct broadphase bounds without embedding collider data in schema v3.
         """
         if not isinstance(runtime, HexWorldRuntime):
             raise TypeError("runtime must be a HexWorldRuntime.")
