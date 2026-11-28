@@ -21,7 +21,7 @@ from .character_sprite_factory import ProceduralCharacterSpriteFactory
 from .humanoid_body_3d import DEFAULT_HUMANOID_BODY
 from .humanoid_body_animation_3d import HumanoidBodyAnimator3D
 from .humanoid_body_renderer_3d import HumanoidBodyRenderer3D
-from .humanoid_rig_3d import DEFAULT_HUMANOID_RIG
+from .humanoid_rig_3d import DEFAULT_HUMANOID_RIG, project_point_orthographic
 
 
 class HexGameplayView:
@@ -115,6 +115,7 @@ class HexGameplayView:
         self.selected_interaction_target_id = None
         self.selected_npc_id = None
         self.selected_scene_object_id = None
+        self.debug_overlay_enabled = False
 
     @property
     def render_stats(self):
@@ -581,6 +582,93 @@ class HexGameplayView:
         self._move_goal = goal
         self._move_map_id = map_id
 
+    def _draw_debug_collision_bounds(self, renderer, map_id, panel) -> None:
+        """Draw the exact scene-object hit areas used by right-click picking."""
+        if self._scene_pipeline is None:
+            return
+        draw = renderer.pg.draw
+        for obj in self._scene_pipeline.objects_for_map(map_id):
+            if obj.collision_box is not None:
+                left, top, width, height = obj.collision_box
+            else:
+                left = -obj.visual_width * obj.anchor_x
+                top = -obj.visual_height * obj.anchor_y
+                width = obj.visual_width
+                height = obj.visual_height
+            corners = (
+                (left, top),
+                (left + width, top),
+                (left + width, top + height),
+                (left, top + height),
+            )
+            polygon = [
+                tuple(round(value) for value in self.transform.world_to_screen(
+                    obj.world_x + x, obj.world_y + y,
+                ))
+                for x, y in corners
+            ]
+            color = (80, 235, 120) if obj.kind == "tree" else (245, 175, 65)
+            draw.polygon(renderer.surface, color, polygon, 2)
+            anchor = self.transform.world_to_screen(obj.world_x, obj.world_y)
+            draw.circle(
+                renderer.surface, color,
+                (round(anchor[0]), round(anchor[1])), 3,
+            )
+
+    def _draw_debug_humanoid_skeleton(
+        self, renderer, foot, yaw, rotations=None, translations=None,
+    ) -> None:
+        """Project the live humanoid rig joints and bones over the rendered body."""
+        rig = DEFAULT_HUMANOID_RIG
+        pose = rig.resolve_pose(rotations, translations)
+        projected = {}
+        for name, joint in pose.items():
+            local = tuple(
+                joint.position[index] - rig.ground_anchor[index]
+                for index in range(3)
+            )
+            projected[name] = project_point_orthographic(
+                local, yaw=yaw, scale=54.0 * self.zoom, origin=foot,
+            )
+        draw = renderer.pg.draw
+        for bone in rig.bones:
+            start = projected[bone.start_joint]
+            end = projected[bone.end_joint]
+            draw.line(
+                renderer.surface, (75, 225, 255),
+                (round(start[0]), round(start[1])),
+                (round(end[0]), round(end[1])), 2,
+            )
+        for point in projected.values():
+            draw.circle(
+                renderer.surface, (255, 245, 125),
+                (round(point[0]), round(point[1])), 2,
+            )
+
+    def _draw_debug_overlay(self, renderer, map_id, panel, ordered_items) -> None:
+        """Render opt-in collision and humanoid-rig diagnostics."""
+        self._draw_debug_collision_bounds(renderer, map_id, panel)
+        for _, _, _, item_type, item, foot, _moving in ordered_items:
+            if item_type != "actor" or item.kind not in {"player", "npc"}:
+                continue
+            if item.kind == "player":
+                rotations = self._humanoid_body_animator.pose
+                translations = self._humanoid_body_animator.translations
+                yaw = self._humanoid_body_yaw(self._player_facing)
+            else:
+                animator = self._npc_body_animators.get(item.entity_id)
+                if animator is None:
+                    continue
+                visual = self._npc_visual_states.get(item.entity_id)
+                direction = visual["direction"] if visual else animator.direction
+                rotations = animator.pose
+                translations = animator.translations
+                yaw = self._humanoid_body_yaw(direction)
+            self._draw_debug_humanoid_skeleton(
+                renderer, foot, yaw, rotations, translations,
+            )
+        renderer.text("DEBUG F3: Çarpışma alanları + iskeletler", panel.x + 16, panel.y + 34)
+
     def handle(self, state) -> str | None:
         self._manual_directions = ()
         runtime = self.service.hex_world_runtime
@@ -596,6 +684,8 @@ class HexGameplayView:
                 min(self.MAX_ZOOM, self.zoom + state.mouse_wheel * self.ZOOM_STEP),
             )
         self.mouse_position = state.mouse_pos
+        if state.pressed("debug_view"):
+            self.debug_overlay_enabled = not self.debug_overlay_enabled
 
         if state.mouse_right_clicked:
             self._clear_move_goal()
@@ -1229,6 +1319,11 @@ class HexGameplayView:
                         (round(foot[0]), round(foot[1])),
                         max(5, round(radius * 0.22)),
                     )
+
+            if self.debug_overlay_enabled:
+                self._draw_debug_overlay(
+                    renderer, player.position.map_id, panel, ordered_items,
+                )
 
             if self._move_goal is not None and self._move_map_id == player.position.map_id:
                 goal_screen = self.transform.world_point_to_screen(
