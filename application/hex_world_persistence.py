@@ -271,13 +271,13 @@ class HexWorldSnapshot:
             raise HexWorldPersistenceError("Hex-world snapshot must be an object.")
         expected_v2 = {"schema", "schema_version", "world_id", "entities", "patrol_indices"}
         expected = expected_v2 | {"structures"}
-        if set(data) not in (expected_v2, expected):
-            raise HexWorldPersistenceError("Hex-world snapshot has missing or unknown fields.")
         if data.get("schema") != HEX_WORLD_SCHEMA:
             raise HexWorldPersistenceError("Unknown hex-world schema identifier.")
         version = data.get("schema_version")
         if type(version) is not int or version not in {1, 2, HEX_WORLD_SCHEMA_VERSION}:
             raise HexWorldPersistenceError("Unsupported hex-world snapshot version.")
+        if set(data) != (expected if version >= 3 else expected_v2):
+            raise HexWorldPersistenceError("Hex-world snapshot has missing or unknown fields.")
         world_value = data.get("world_id")
         if not isinstance(world_value, str) or not world_value.strip():
             raise HexWorldPersistenceError("world_id must be a non-empty string.")
