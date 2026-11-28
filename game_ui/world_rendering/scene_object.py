@@ -193,7 +193,7 @@ class SceneObjectRenderer:
 
     @staticmethod
     def draw_tree(renderer, obj, screen_anchor, zoom=1.0):
-        """Draw a layered, isometric-friendly tree around its ground anchor."""
+        """Draw a detailed, layered tree while keeping its exact ground anchor."""
         pg = renderer.pg
         surface = renderer.surface
         x, y = round(screen_anchor[0]), round(screen_anchor[1])
@@ -205,69 +205,130 @@ class SceneObjectRenderer:
         unit = scale * variant
         trunk_w = max(5, round(9 * unit))
         trunk_h = max(18, round(34 * unit))
-        crown_w = max(26, round(48 * unit))
-        crown_h = max(30, round(56 * unit))
+        crown_w = max(26, round(50 * unit))
+        crown_h = max(30, round(58 * unit))
+        # Stable per-object variation avoids identical silhouettes without random state.
+        seed = sum((index + 1) * ord(char) for index, char in enumerate(obj.object_id))
+        lean = ((seed % 7) - 3) * unit * 0.7
+        crown_x = round(x + lean)
+        crown_bottom = y - trunk_h + round(8 * unit)
+        crown_top = crown_bottom - crown_h
 
-        # Ground shadow is centered on the exact same foot used by the collider.
+        # Soft, flattened ground shadow; the bottom anchor remains unchanged.
         pg.draw.ellipse(
-            surface, (30, 38, 29),
-            pg.Rect(x - round(15 * unit), y - round(4 * unit),
-                    round(30 * unit), max(5, round(9 * unit))),
+            surface, (28, 35, 27),
+            pg.Rect(x - round(17 * unit), y - round(4 * unit),
+                    max(6, round(34 * unit)), max(5, round(9 * unit))),
         )
-        # Trunk: tapered silhouette, bark face and a narrow highlight.
+        pg.draw.ellipse(
+            surface, (48, 52, 34),
+            pg.Rect(x - round(11 * unit), y - round(3 * unit),
+                    max(5, round(22 * unit)), max(4, round(5 * unit))),
+        )
+
+        # Root flare and a subtly bent, tapered trunk.
         trunk = [
-            (x - trunk_w // 2, y - trunk_h),
-            (x + trunk_w // 2, y - trunk_h),
-            (x + max(3, trunk_w // 2), y),
-            (x - max(3, trunk_w // 2), y),
+            (x - round(trunk_w * 0.72), y - round(2 * unit)),
+            (x - round(trunk_w * 0.42), y - trunk_h),
+            (round(x + lean * 0.45 + trunk_w * 0.48), y - trunk_h),
+            (x + round(trunk_w * 0.78), y - round(2 * unit)),
+            (x + round(trunk_w * 0.30), y),
+            (x - round(trunk_w * 0.42), y),
         ]
-        pg.draw.polygon(surface, (83, 54, 34), trunk)
+        pg.draw.polygon(surface, (65, 48, 32), trunk)
+        pg.draw.polygon(
+            surface, (112, 73, 43),
+            [
+                (x - round(trunk_w * 0.30), y - trunk_h + round(3 * unit)),
+                (round(x + lean * 0.25), y - trunk_h + round(2 * unit)),
+                (x - round(trunk_w * 0.08), y - round(2 * unit)),
+                (x - round(trunk_w * 0.48), y - round(2 * unit)),
+            ],
+        )
         pg.draw.line(
-            surface, (139, 94, 54),
-            (x - 1, y - trunk_h + 4), (x - 2, y - 3),
+            surface, (157, 111, 66),
+            (x - round(trunk_w * 0.18), y - trunk_h + round(7 * unit)),
+            (x - round(trunk_w * 0.30), y - round(5 * unit)),
             max(1, round(2 * unit)),
         )
         pg.draw.line(
-            surface, (48, 43, 30),
-            (x + trunk_w // 2, y - trunk_h + 2),
-            (x + max(3, trunk_w // 2), y - 2), 1,
+            surface, (48, 39, 29),
+            (x + round(trunk_w * 0.38), y - trunk_h + round(5 * unit)),
+            (x + round(trunk_w * 0.50), y - round(4 * unit)), 1,
         )
 
-        # Three overlapping foliage masses give a readable rounded canopy.
-        crown_bottom = y - trunk_h + round(8 * unit)
-        crown_top = crown_bottom - crown_h
-        lobes = (
-            (x, crown_top + round(crown_h * 0.28), crown_w, round(crown_h * 0.70),
-             (55, 91, 48)),
-            (x - round(crown_w * 0.28), crown_top + round(crown_h * 0.53),
-             round(crown_w * 0.68), round(crown_h * 0.62), (68, 108, 54)),
-            (x + round(crown_w * 0.27), crown_top + round(crown_h * 0.52),
-             round(crown_w * 0.66), round(crown_h * 0.60), (48, 82, 43)),
+        # Branches sit behind the foliage and visually connect crown to trunk.
+        branch_color = (76, 54, 34)
+        branch_y = crown_bottom - round(7 * unit)
+        pg.draw.line(
+            surface, branch_color, (x, branch_y),
+            (crown_x - round(crown_w * 0.34), crown_top + round(crown_h * 0.55)),
+            max(2, round(3 * unit)),
         )
-        for cx, cy, width, height, color in lobes:
+        pg.draw.line(
+            surface, branch_color, (x + round(lean * 0.2), branch_y + round(2 * unit)),
+            (crown_x + round(crown_w * 0.31), crown_top + round(crown_h * 0.50)),
+            max(2, round(3 * unit)),
+        )
+
+        # Deep base silhouette first, then overlapping irregular foliage masses.
+        base_rect = pg.Rect(
+            crown_x - round(crown_w * 0.48), crown_top + round(crown_h * 0.20),
+            round(crown_w * 0.96), round(crown_h * 0.78),
+        )
+        pg.draw.ellipse(surface, (35, 66, 38), base_rect)
+        lobes = (
+            (-0.27, 0.57, 0.61, 0.56, (48, 83, 43)),
+            (0.26, 0.55, 0.64, 0.58, (43, 76, 40)),
+            (-0.05, 0.34, 0.67, 0.67, (58, 98, 48)),
+            (0.12, 0.70, 0.57, 0.48, (52, 88, 43)),
+            (-0.38, 0.39, 0.36, 0.38, (65, 105, 52)),
+        )
+        for ox, oy, width, height, color in lobes:
+            cx = round(crown_x + crown_w * ox)
+            cy = round(crown_top + crown_h * oy)
             rect = pg.Rect(
-                round(cx - width / 2), round(cy - height / 2),
-                max(1, round(width)), max(1, round(height)),
+                round(cx - crown_w * width / 2),
+                round(cy - crown_h * height / 2),
+                max(3, round(crown_w * width)),
+                max(3, round(crown_h * height)),
             )
             pg.draw.ellipse(surface, color, rect)
-        # Sunlit upper foliage and darker lower edge add volume without a PNG.
-        pg.draw.ellipse(
-            surface, (91, 132, 66),
-            pg.Rect(
-                x - round(crown_w * 0.24), crown_top + round(crown_h * 0.20),
-                max(4, round(crown_w * 0.42)),
-                max(4, round(crown_h * 0.28)),
-            ),
-        )
-        pg.draw.arc(
-            surface, (35, 65, 37),
-            pg.Rect(
-                x - round(crown_w * 0.43), crown_top + round(crown_h * 0.34),
-                max(6, round(crown_w * 0.86)),
-                max(6, round(crown_h * 0.58)),
-            ), 0.15, 2.95, max(1, round(2 * unit)),
-        )
 
+        # Leaf clusters and restrained highlights create depth instead of a flat blob.
+        clusters = (
+            (-0.20, 0.27, 0.15, 0.12, (105, 143, 68)),
+            (0.08, 0.20, 0.17, 0.13, (112, 148, 72)),
+            (0.30, 0.39, 0.13, 0.12, (82, 125, 59)),
+            (-0.36, 0.52, 0.12, 0.13, (84, 127, 59)),
+            (0.02, 0.48, 0.15, 0.12, (77, 119, 55)),
+            (0.25, 0.68, 0.14, 0.10, (42, 73, 39)),
+            (-0.16, 0.72, 0.13, 0.09, (44, 78, 40)),
+        )
+        for ox, oy, rw, rh, color in clusters:
+            cx = round(crown_x + crown_w * ox)
+            cy = round(crown_top + crown_h * oy)
+            rect = pg.Rect(
+                cx - max(2, round(crown_w * rw / 2)),
+                cy - max(2, round(crown_h * rh / 2)),
+                max(4, round(crown_w * rw)),
+                max(4, round(crown_h * rh)),
+            )
+            pg.draw.ellipse(surface, color, rect)
+
+        # A few fine branch/leaf accents; all geometry is deterministic and cheap.
+        for index in range(3):
+            offset = (index - 1) * round(7 * unit)
+            start = (crown_x + offset, crown_top + round(crown_h * 0.62))
+            end = (crown_x + offset + round(5 * unit), crown_top + round(crown_h * 0.49))
+            pg.draw.line(surface, (42, 73, 39), start, end, max(1, round(unit)))
+        pg.draw.arc(
+            surface, (31, 59, 35),
+            pg.Rect(
+                crown_x - round(crown_w * 0.42), crown_top + round(crown_h * 0.34),
+                max(6, round(crown_w * 0.84)), max(6, round(crown_h * 0.58)),
+            ), 0.18, 2.95, max(1, round(2 * unit)),
+        )
 
     def draw_fallback(self, renderer, obj, screen_anchor, zoom=1.0):
         """Draw a deterministic procedural placeholder for missing scene art."""
