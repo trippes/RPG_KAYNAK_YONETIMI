@@ -140,6 +140,29 @@
         ]
       },
       {
+        "recipe_id": "log_to_wood",
+        "inputs": [],
+        "outputs": [
+          {
+            "resource_type": "wood",
+            "quantity": 10,
+            "unit": "item"
+          }
+        ],
+        "item_inputs": [
+          {
+            "item_id": "log",
+            "quantity": 1
+          }
+        ],
+        "item_outputs": [],
+        "processing_time_ticks": 60,
+        "facility_type": "workbench",
+        "required_capabilities": [
+          "woodworking"
+        ]
+      },
+      {
         "recipe_id": "wooden_floor_panel",
         "inputs": [],
         "outputs": [],
