@@ -15,7 +15,7 @@ from core.entity import Entity, EntityType
 from containers import ContainerDefinition, ContainerInstance
 from .production_facility import ProductionFacility
 from core.domain.physics import CircleShape, PhysicsBodyDefinition
-from core.domain.spatial import LocalHexPosition
+from core.domain.spatial import LocalHexPosition, WorldPoint
 from core.domain import StructureDefinitionCatalog, StructurePartDefinition, StructureGeometryDefinition, StructureConnectionPort
 from application.content_loader import ContentPackageError, load_content_package
 from character import (
@@ -1550,7 +1550,14 @@ def load_structure_part_catalog(path: str | Path | None = None, *, package_path:
             part = StructurePartDefinition(
                 part_definition_id=record["part_definition_id"],
                 category=record["category"],
-                geometry=StructureGeometryDefinition(geometry["shape_kind"], geometry["width"], geometry["depth"], geometry["height"]),
+                geometry=StructureGeometryDefinition(
+                    geometry["shape_kind"], geometry["width"], geometry["depth"], geometry["height"],
+                    tuple(
+                        WorldPoint(point["x"], point["y"])
+                        for point in geometry.get("footprint_local_points", [])
+                        if isinstance(point, dict) and set(point) == {"x", "y"}
+                    ),
+                ),
                 connection_ports=tuple(StructureConnectionPort(p["port_id"], p["connection_kind"], p["compatibility_key"], p.get("max_connections", 1), p.get("required", False)) for p in ports),
                 orientation_policy=record.get("orientation_policy", "quarter_turn"),
                 vertical_policy=record.get("vertical_policy", "ground"),
