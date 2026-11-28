@@ -38,6 +38,7 @@ from application.container_persistence import ContainerSnapshot
 from application.lock_persistence import LockSnapshot
 from application.hex_world_runtime import HexWorldRuntime
 from application.hex_world_persistence import HexWorldSnapshot
+from application.tree_persistence import FelledTreeSnapshot
 
 
 class GameApplication:
@@ -163,6 +164,11 @@ class GameApplication:
             ),
             social=document.social.restore() if document.social is not None else None,
             combat=document.combat.restore() if document.combat is not None else None,
+            felled_trees=(
+                document.tree_state.restore()
+                if document.tree_state is not None
+                else None
+            ),
         )
 
 
@@ -286,6 +292,11 @@ class GameApplication:
                 else bundle.quest_graph_progress.to_dict()
             ),
             hex_world=hex_world_snapshot,
+            tree_state=(
+                FelledTreeSnapshot.from_registry(bundle.felled_trees)
+                if len(bundle.felled_trees)
+                else None
+            ),
         )
         return GameSaveFileAdapter.save(document, path)
 
