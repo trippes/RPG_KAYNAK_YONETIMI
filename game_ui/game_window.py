@@ -744,11 +744,16 @@ class GameWindow:
             return False
 
     def _advance_active_time(self, elapsed_seconds):
-        """Advance the one canonical timeline while any actor has timed work."""
+        """Advance canonical world time for held Space or ongoing timed work."""
+        movement_input = getattr(self, "movement_input", None)
+        space_held = (
+            movement_input is not None
+            and movement_input.is_key_held("K_SPACE")
+        )
         active = (
             self.gameplay_active
             and not self.pause_menu_open
-            and self._has_running_timed_activity()
+            and (space_held or self._has_running_timed_activity())
         )
         driver = getattr(self, "_simulation_time_driver", None)
         if driver is None:
