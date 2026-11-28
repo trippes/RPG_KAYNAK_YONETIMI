@@ -143,9 +143,11 @@ class MainScreen:
                 )
             if self.notice is not None:
                 renderer.text(self.notice, 28, 58)
+            activities_state = getattr(self.service, "activities_state", None)
+            activities = activities_state() if callable(activities_state) else ()
             active_tree_activity = next(
                 (
-                    activity for activity in self.service.activities_state()
+                    activity for activity in activities
                     if activity.actor_id == self.service.player_actor_id
                     and activity.activity_type == "tree_felling"
                     and activity.state == "running"
