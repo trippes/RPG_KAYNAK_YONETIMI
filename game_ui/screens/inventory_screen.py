@@ -195,7 +195,11 @@ class InventoryScreen:
                 self.selected = slot
                 if kind == "item" and entry_id == "wooden_floor_panel":
                     self.context_menu_item_id = entry_id
-                    self.context_menu_position = state.mouse_pos
+                    x, y = state.mouse_pos
+                    self.context_menu_position = (
+                        min(max(8, x), max(8, self.viewport_width - 158)),
+                        min(max(8, y), max(8, self.viewport_height - 42)),
+                    )
             return None
         if state.mouse_clicked and self.context_menu_position is not None:
             x, y = self.context_menu_position
