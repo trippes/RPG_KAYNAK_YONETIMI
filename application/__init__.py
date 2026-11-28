@@ -73,6 +73,13 @@ from .social_runtime import SocialRuntime, SocialRuntimeError
 from .combat_runtime import Combatant, CombatResult, CombatRuntime
 from .extended_persistence import SocialSnapshot, CombatSnapshot
 from .migrations import CURRENT_SAVE_SCHEMA_VERSION, migrate_save_data
+from .tree_state import FelledTreeRegistry, TreeStateError
+from .tree_persistence import (
+    TREE_STATE_SCHEMA,
+    TREE_STATE_SCHEMA_VERSION,
+    FelledTreeSnapshot,
+    TreePersistenceError,
+)
 from .container_persistence import (
     CONTAINER_SCHEMA,
     CONTAINER_SCHEMA_VERSION,
@@ -204,6 +211,12 @@ __all__ = [
     "CombatSnapshot",
     "CURRENT_SAVE_SCHEMA_VERSION",
     "migrate_save_data",
+    "FelledTreeRegistry",
+    "TreeStateError",
+    "TREE_STATE_SCHEMA",
+    "TREE_STATE_SCHEMA_VERSION",
+    "FelledTreeSnapshot",
+    "TreePersistenceError",
     "WorldMapDefinition",
     "WorldMapDefinitionError",
     "WorldMapPlacement",
