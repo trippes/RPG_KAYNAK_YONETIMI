@@ -450,7 +450,7 @@ class TestUnifiedSaveDocument(unittest.TestCase):
         migrated = GameSaveDocument.from_dict(data)
 
         self.assertEqual(data["schema_version"], 0)
-        self.assertEqual(migrated.schema_version, 3)
+        self.assertEqual(migrated.schema_version, 4)
         self.assertEqual(
             SaveJsonCodec.encode(migrated),
             SaveJsonCodec.encode(self._document()),
