@@ -75,13 +75,7 @@
     "recipes": [
       {
         "recipe_id": "wooden_plank",
-        "inputs": [
-          {
-            "resource_type": "wood",
-            "quantity": 2,
-            "unit": "item"
-          }
-        ],
+        "inputs": [],
         "outputs": [],
         "item_outputs": [
           {
@@ -93,6 +87,12 @@
         "facility_type": "workbench",
         "required_capabilities": [
           "woodworking"
+        ],
+        "item_inputs": [
+          {
+            "item_id": "wood",
+            "quantity": 2
+          }
         ]
       },
       {
@@ -141,21 +141,21 @@
       },
       {
         "recipe_id": "log_to_wood",
-        "inputs": [],
-        "outputs": [
+        "inputs": [
           {
-            "resource_type": "wood",
-            "quantity": 10,
+            "resource_type": "log",
+            "quantity": 1,
             "unit": "item"
           }
         ],
-        "item_inputs": [
+        "outputs": [],
+        "item_inputs": [],
+        "item_outputs": [
           {
-            "item_id": "log",
-            "quantity": 1
+            "item_id": "wood",
+            "quantity": 10
           }
         ],
-        "item_outputs": [],
         "processing_time_ticks": 60,
         "facility_type": "workbench",
         "required_capabilities": [
