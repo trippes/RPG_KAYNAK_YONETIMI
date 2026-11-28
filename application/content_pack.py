@@ -30,6 +30,7 @@ from resources import (
     Inventory,
     Quantity,
     Recipe,
+    ResourceDefinition,
     ResourceType,
     ResourceUnit,
     WorldResourceNode,
@@ -1097,6 +1098,16 @@ def populate_gameplay_resources(service, definition_path=None, resource_definiti
         object.__setattr__(bundle, "items", MappingProxyType(item_catalog))
         for character in bundle.characters.values():
             character.bind_item_catalog(bundle.items)
+    resource_catalog = dict(bundle.resource_definitions)
+    log_definition = ResourceDefinition(
+        "log", "Kütük", ResourceUnit.ITEM, 8.0, 12.0, "raw", ("wood", "crafting")
+    )
+    existing_log = resource_catalog.get("log")
+    if existing_log is not None and existing_log != log_definition:
+        raise ContentDefinitionError("Existing resource definition log conflicts with package configuration.")
+    resource_catalog["log"] = log_definition
+    if resource_catalog != dict(bundle.resource_definitions):
+        object.__setattr__(bundle, "resource_definitions", MappingProxyType(resource_catalog))
     bundle.containers.bind_catalogs(bundle.items, bundle.resource_definitions)
 
     for record in load_resource_definitions(
