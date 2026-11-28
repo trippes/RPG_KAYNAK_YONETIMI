@@ -293,6 +293,45 @@ class GameplaySnapshotView:
 class GameplayService:
     """Coordinate the existing gameplay components for a playable loop."""
 
+    TREE_FELLING_DURATION_TICKS = 108_000  # 30 in-game minutes at 60 ticks/second.
+
+    @property
+    def tree_felling_duration_ticks(self) -> int:
+        return self.TREE_FELLING_DURATION_TICKS
+
+    def start_tree_felling(
+        self,
+        actor_id: str,
+        tree_id: str,
+        inventory_id: str,
+        activity_id: str | None = None,
+    ) -> ActivityView:
+        """Start the standard 30-minute tree-felling activity."""
+        bundle = self._current_bundle()
+        self._require_actor_in_active_world(bundle, actor_id)
+        if not isinstance(tree_id, str) or not tree_id.strip():
+            raise ValueError("tree_id must be a non-empty string.")
+        self._inventory_for_actor(bundle, actor_id, inventory_id)
+        if "log" not in bundle.items:
+            raise GameplayServiceError("The content package does not define the 'log' item.")
+        if bundle.felled_trees.is_felled(tree_id):
+            raise GameplayServiceError(f"Tree has already been felled: {tree_id}")
+        return bundle.actor_activities.start_tree_felling(
+            activity_id, actor_id, tree_id, inventory_id, self,
+        )
+
+    def complete_tree_felling(self, tree_id: str, inventory_id: str) -> None:
+        """Commit the one-log reward and felled state exactly once."""
+        bundle = self._current_bundle()
+        inventory = self._inventory(bundle, inventory_id)
+        if "log" not in bundle.items:
+            raise GameplayServiceError("The content package does not define the 'log' item.")
+        if bundle.felled_trees.mark_felled(tree_id):
+            inventory.add_item("log", 1)
+
+    def is_tree_felled(self, tree_id: str) -> bool:
+        return self._current_bundle().felled_trees.is_felled(tree_id)
+
     def __init__(self, application: GameApplication) -> None:
         if not isinstance(application, GameApplication):
             raise TypeError("application must be GameApplication.")
@@ -1066,6 +1105,7 @@ class GameplayService:
                     )
                 break
             emitted.extend(self.advance_to(next_tick))
+            manager.advance_to(next_tick)
             if next_tick == target or not manager.has_running_activities:
                 break
         return tuple(emitted)
