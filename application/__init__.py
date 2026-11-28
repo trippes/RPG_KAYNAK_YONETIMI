@@ -115,6 +115,7 @@ from .hex_world_persistence import (
     HEX_WORLD_SCHEMA,
     HEX_WORLD_SCHEMA_VERSION,
     HexWorldEntityRecord,
+    HexWorldStructureRecord,
     HexWorldPersistenceError,
     HexWorldSnapshot,
 )
@@ -247,6 +248,7 @@ __all__ = [
     "HEX_WORLD_SCHEMA",
     "HEX_WORLD_SCHEMA_VERSION",
     "HexWorldEntityRecord",
+    "HexWorldStructureRecord",
     "HexWorldPersistenceError",
     "HexWorldSnapshot",
     "HexWorldInitializationError",
