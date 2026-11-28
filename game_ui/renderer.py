@@ -37,7 +37,7 @@ HIGHLIGHT = (245, 210, 120)
 
 # --- resources ---------------------------------------------------------------
 RESOURCE_NAMES = {
-    "wood": "Odun",
+    "log": "Kütük",
     "plank": "Tahta",
     "stone": "Taş",
     "ore": "Cevher",
@@ -49,7 +49,7 @@ RESOURCE_NAMES = {
 }
 
 RESOURCE_COLORS = {
-    "wood": (150, 105, 60),
+    "log": (150, 105, 60),
     "plank": (200, 160, 100),
     "stone": (140, 146, 158),
     "ore": (130, 105, 150),
