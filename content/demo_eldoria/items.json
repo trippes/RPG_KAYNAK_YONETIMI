@@ -146,13 +146,13 @@
       ]
     },
     {
-      "item_id": "log",
-      "name": "Kütük",
+      "item_id": "wood",
+      "name": "Odun",
       "slot": null,
-      "weight": 8.0,
-      "volume_liters": 12.0,
+      "weight": 0.5,
+      "volume_liters": 0.25,
       "category": "material",
-      "description": "Ağaç kesilerek elde edilen ham kütük.",
+      "description": "Kütüğün işlenmesiyle elde edilen, crafting tariflerinde kullanılan odun.",
       "tags": [
         "material",
         "wood",
