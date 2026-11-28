@@ -144,6 +144,20 @@
         "crafting",
         "metal"
       ]
+    },
+    {
+      "item_id": "log",
+      "name": "Kütük",
+      "slot": null,
+      "weight": 8.0,
+      "volume_liters": 12.0,
+      "category": "material",
+      "description": "Ağaç kesilerek elde edilen ham kütük.",
+      "tags": [
+        "material",
+        "wood",
+        "crafting"
+      ]
     }
   ]
 }
