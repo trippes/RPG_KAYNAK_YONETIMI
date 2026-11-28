@@ -588,6 +588,9 @@ class HexGameplayView:
             return
         draw = renderer.pg.draw
         for obj in self._scene_pipeline.objects_for_map(map_id):
+            # A felled tree has no remaining hit target or debug collider.
+            if obj.kind == "tree" and self.service.is_tree_felled(obj.object_id):
+                continue
             if obj.collision_box is not None:
                 left, top, width, height = obj.collision_box
             else:
@@ -738,6 +741,13 @@ class HexGameplayView:
                 )
                 if self._scene_pipeline is not None else None
             )
+            # Keep visual, debug and interaction state consistent after felling.
+            if (
+                scene_object is not None
+                and scene_object.kind == "tree"
+                and self.service.is_tree_felled(scene_object.object_id)
+            ):
+                scene_object = None
             if scene_object is not None and scene_object.kind == "structure":
                 structure_cell = LocalHexPosition.from_hex_coord(
                     world_point_to_hex(
