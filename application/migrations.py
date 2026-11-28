@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-CURRENT_SAVE_SCHEMA_VERSION = 3
+CURRENT_SAVE_SCHEMA_VERSION = 4
 
 
 def migrate_save_data(data: dict) -> dict:
@@ -30,6 +30,10 @@ def migrate_save_data(data: dict) -> dict:
     if version == 2:
         normalized.setdefault("hex_world", None)
         normalized["schema_version"] = 3
+        version = 3
+    if version == 3:
+        normalized.setdefault("tree_state", None)
+        normalized["schema_version"] = 4
     return normalized
 
 
