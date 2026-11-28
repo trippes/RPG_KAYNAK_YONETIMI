@@ -29,6 +29,7 @@ class FakeBackend:
     K_RALT = 10
     K_LSHIFT = 11
     K_RSHIFT = 12
+    K_SPACE = 13
     WINDOWFOCUSLOST = 100
     WINDOWFOCUSGAINED = 101
 
@@ -87,6 +88,16 @@ class PygameMovementInputTests(unittest.TestCase):
         self.adapter.read_intent()
         self.keys.pressed = {9}
         self.assertIs(self.adapter.read_intent().mode, MovementMode.STEALTH)
+
+    def test_is_key_held_tracks_space_and_respects_window_focus(self):
+        self.keys.pressed = {13}
+        self.assertTrue(self.adapter.is_key_held("K_SPACE"))
+        self.keys.pressed.clear()
+        self.assertFalse(self.adapter.is_key_held("K_SPACE"))
+
+        self.keys.pressed = {13}
+        self.adapter.handle_events([SimpleNamespace(type=100)])
+        self.assertFalse(self.adapter.is_key_held("K_SPACE"))
 
     def test_no_keys_produces_idle_intent(self):
         self.assertEqual(self.adapter.read_intent(), MovementIntent())
