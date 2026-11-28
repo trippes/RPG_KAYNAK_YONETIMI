@@ -24,6 +24,7 @@ from resources import (
     ProductionJobManager,
     Quantity,
     Recipe,
+    ResourceDefinition,
     ResourceNodeInsufficientError,
     ResourceType,
     ResourceUnit,
@@ -72,10 +73,10 @@ class TestActorSystem(unittest.TestCase):
             inventories={"main": inventory},
             recipes={"tool": recipe},
             facilities=facilities,
-            items={
-                "log": ItemDefinition(
-                    "log", "Kütük", weight=8.0, volume_liters=12.0,
-                    category="material", tags=("material", "wood", "crafting"),
+            resource_definitions={
+                "log": ResourceDefinition(
+                    "log", "Kütük", ResourceUnit.ITEM, 8.0, 12.0,
+                    "raw", ("wood", "crafting"),
                 ),
             },
         )
@@ -363,7 +364,7 @@ class TestActorSystem(unittest.TestCase):
             self.service.activity("fell-1").state,
             ActivityState.RUNNING.value,
         )
-        self.assertEqual(self.inventory.item_quantity("log"), 0)
+        self.assertIsNone(self.inventory.get(ResourceType("log")))
         self.assertFalse(
             self.application.holder.current.felled_trees.is_felled(
                 "woodland-oak-west-01",
@@ -373,7 +374,7 @@ class TestActorSystem(unittest.TestCase):
         self.service.advance_game_time(1)
         completed = self.service.activity("fell-1")
         self.assertEqual(completed.state, ActivityState.COMPLETED.value)
-        self.assertEqual(self.inventory.item_quantity("log"), 1)
+        self.assertEqual(self.inventory.get(ResourceType("log")), Quantity(1, ResourceUnit.ITEM))
         self.assertTrue(
             self.application.holder.current.felled_trees.is_felled(
                 "woodland-oak-west-01",
@@ -405,7 +406,7 @@ class TestActorSystem(unittest.TestCase):
             ActivityState.COMPLETED.value,
             f"Restored tree-felling activity did not complete: {completed}",
         )
-        self.assertEqual(bundle.inventories["main"].item_quantity("log"), 1)
+        self.assertEqual(bundle.inventories["main"].get(ResourceType("log")), Quantity(1, ResourceUnit.ITEM))
         self.assertTrue(bundle.felled_trees.is_felled("woodland-oak-west-01"))
 
     def test_cancelled_tree_felling_does_not_award_log_or_fell_tree(self):
@@ -416,7 +417,7 @@ class TestActorSystem(unittest.TestCase):
         cancelled = self.service.cancel_activity("fell-cancel", "player cancelled")
         self.assertEqual(cancelled.state, ActivityState.CANCELLED.value)
         self.service.advance_game_time(108_000)
-        self.assertEqual(self.inventory.item_quantity("log"), 0)
+        self.assertEqual(self.inventory.get(ResourceType("log")), 0)
         self.assertFalse(
             self.application.holder.current.felled_trees.is_felled(
                 "woodland-oak-west-01",
