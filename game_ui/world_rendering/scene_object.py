@@ -164,6 +164,12 @@ class SceneObjectRenderer:
         return not (right < x or bottom < y or left > x + width or top > y + height)
 
     def draw(self, renderer, obj, screen_anchor, zoom=1.0):
+        # Trees are native geometry: their appearance and interaction anchor
+        # share the same ground point, so no external sprite can drift away
+        # from the collider.
+        if obj.kind == "tree":
+            self.draw_tree(renderer, obj, screen_anchor, zoom)
+            return True
         image = self.asset_manager.get_image(obj.asset_id)
         if image is None:
             return False
@@ -184,6 +190,83 @@ class SceneObjectRenderer:
             ),
         )
         return True
+
+    @staticmethod
+    def draw_tree(renderer, obj, screen_anchor, zoom=1.0):
+        """Draw a layered, isometric-friendly tree around its ground anchor."""
+        pg = renderer.pg
+        surface = renderer.surface
+        x, y = round(screen_anchor[0]), round(screen_anchor[1])
+        scale = max(0.4, float(zoom))
+        variant = {
+            "flora.tree.young": 0.82,
+            "flora.tree.old": 1.16,
+        }.get(obj.asset_id, 1.0)
+        unit = scale * variant
+        trunk_w = max(5, round(9 * unit))
+        trunk_h = max(18, round(34 * unit))
+        crown_w = max(26, round(48 * unit))
+        crown_h = max(30, round(56 * unit))
+
+        # Ground shadow is centered on the exact same foot used by the collider.
+        pg.draw.ellipse(
+            surface, (30, 38, 29),
+            pg.Rect(x - round(15 * unit), y - round(4 * unit),
+                    round(30 * unit), max(5, round(9 * unit))),
+        )
+        # Trunk: tapered silhouette, bark face and a narrow highlight.
+        trunk = [
+            (x - trunk_w // 2, y - trunk_h),
+            (x + trunk_w // 2, y - trunk_h),
+            (x + max(3, trunk_w // 2), y),
+            (x - max(3, trunk_w // 2), y),
+        ]
+        pg.draw.polygon(surface, (83, 54, 34), trunk)
+        pg.draw.line(
+            surface, (139, 94, 54),
+            (x - 1, y - trunk_h + 4), (x - 2, y - 3),
+            max(1, round(2 * unit)),
+        )
+        pg.draw.line(
+            surface, (48, 43, 30),
+            (x + trunk_w // 2, y - trunk_h + 2),
+            (x + max(3, trunk_w // 2), y - 2), 1,
+        )
+
+        # Three overlapping foliage masses give a readable rounded canopy.
+        crown_bottom = y - trunk_h + round(8 * unit)
+        crown_top = crown_bottom - crown_h
+        lobes = (
+            (x, crown_top + round(crown_h * 0.28), crown_w, round(crown_h * 0.70),
+             (55, 91, 48)),
+            (x - round(crown_w * 0.28), crown_top + round(crown_h * 0.53),
+             round(crown_w * 0.68), round(crown_h * 0.62), (68, 108, 54)),
+            (x + round(crown_w * 0.27), crown_top + round(crown_h * 0.52),
+             round(crown_w * 0.66), round(crown_h * 0.60), (48, 82, 43)),
+        )
+        for cx, cy, width, height, color in lobes:
+            rect = pg.Rect(
+                round(cx - width / 2), round(cy - height / 2),
+                max(1, round(width)), max(1, round(height)),
+            )
+            pg.draw.ellipse(surface, color, rect)
+        # Sunlit upper foliage and darker lower edge add volume without a PNG.
+        pg.draw.ellipse(
+            surface, (91, 132, 66),
+            pg.Rect(
+                x - round(crown_w * 0.24), crown_top + round(crown_h * 0.20),
+                max(4, round(crown_w * 0.42)),
+                max(4, round(crown_h * 0.28)),
+            ),
+        )
+        pg.draw.arc(
+            surface, (35, 65, 37),
+            pg.Rect(
+                x - round(crown_w * 0.43), crown_top + round(crown_h * 0.34),
+                max(6, round(crown_w * 0.86)),
+                max(6, round(crown_h * 0.58)),
+            ), 0.15, 2.95, max(1, round(2 * unit)),
+        )
 
 
     def draw_fallback(self, renderer, obj, screen_anchor, zoom=1.0):
