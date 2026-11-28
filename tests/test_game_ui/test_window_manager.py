@@ -557,3 +557,20 @@ class QuestWindowManagerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RightClickDispatchTests(unittest.TestCase):
+    def test_right_click_is_forwarded_to_focused_window(self):
+        backend = type("Backend", (), {"Rect": FakeRect})
+        screen = DummyScreen()
+        manager = WindowManager(backend, 960, 640)
+        manager.register("inventory", screen, (24, 110, 600, 420))
+        manager.open("inventory")
+
+        consumed = manager.handle_input(InputState(
+            mouse_pos=(120, 180), mouse_right_clicked=True,
+        ))
+
+        self.assertTrue(consumed)
+        self.assertEqual(len(screen.inputs), 1)
+        self.assertTrue(screen.inputs[0].mouse_right_clicked)
