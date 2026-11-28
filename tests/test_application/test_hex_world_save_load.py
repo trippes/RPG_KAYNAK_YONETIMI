@@ -11,7 +11,11 @@ from application import (
 )
 from application.content_loader import load_content_package
 from application.hex_world_runtime import HexWorldRuntime
-from core.domain.spatial import EntityPosition, LocalHexPosition, MovementProfile
+from core.domain.spatial import (
+    ConstructionPosition, EntityPosition, HexCoord, LocalHexPosition,
+    MovementProfile, WorldPoint, axial_to_world_point,
+)
+from application.hex_world_runtime import HexWorldStructurePlacement
 from core.foundation import WorldId
 from npc import NPC
 from resources import Quantity, ResourceType, ResourceUnit, WorldResourceNode
@@ -159,3 +163,24 @@ def test_game_application_save_rejects_runtime_outside_active_world(tmp_path):
 
     with pytest.raises(ValueError, match="scoped to the active Core world"):
         app.save(tmp_path / "wrong-world-save.json")
+
+
+def test_game_application_save_load_round_trips_placed_structure_records(tmp_path):
+    app, _bundle, runtime = make_application(tmp_path)
+    anchor = axial_to_world_point(HexCoord(2, 0), runtime.HEX_SIZE)
+    runtime.restore_structure_placements((
+        HexWorldStructurePlacement(
+            "structure-00000007",
+            "wooden_floor_panel",
+            ConstructionPosition("field", anchor),
+            (HexCoord(2, 0),),
+            "hero",
+        ),
+    ))
+
+    save_path = tmp_path / "placed-floor-save.json"
+    app.save(save_path)
+    loaded_bundle = app.load(save_path)
+
+    assert loaded_bundle.hex_world_runtime is not None
+    assert loaded_bundle.hex_world_runtime.structure_placements() == runtime.structure_placements()
