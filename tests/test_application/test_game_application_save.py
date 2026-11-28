@@ -10,6 +10,7 @@ from application import (
     SessionBundle,
     SessionHolder,
     WorldActor,
+    FelledTreeRegistry,
 )
 from application.save_file_adapter import SaveFileWriteError
 from character import CharacterFactory, Race, CharacterClass
@@ -88,7 +89,7 @@ class TestGameApplicationSave(unittest.TestCase):
             document = GameSaveFileAdapter.load(result)
 
         self.assertEqual(document.schema, "rpg-game-save")
-        self.assertEqual(document.schema_version, 3)
+        self.assertEqual(document.schema_version, 4)
         self.assertEqual(document.core.simulation_tick.value, document.gameplay.simulation_tick)
         self.assertEqual(document.gameplay.inventories[0].inventory_id, "main")
         self.assertEqual(document.gameplay.nodes[0].node_id, "node_main")
@@ -132,6 +133,23 @@ class TestGameApplicationSave(unittest.TestCase):
         self.assertEqual(inventory.get(self.tool), Quantity(1, ResourceUnit.ITEM))
         bundle.production_jobs.advance_to(4)
         self.assertEqual(inventory.get(self.tool), Quantity(1, ResourceUnit.ITEM))
+
+    def test_felled_tree_state_round_trips_through_application_save_load(self):
+        application = self._application_with_gameplay()
+        application.holder.current.felled_trees.mark_felled("woodland-oak-west-01")
+        application.holder.current.felled_trees.mark_felled("woodland-oak-east-02")
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "felled-trees.json"
+            application.save(path)
+            application.load(path)
+
+        restored = application.holder.current.felled_trees
+        self.assertIsInstance(restored, FelledTreeRegistry)
+        self.assertEqual(
+            restored.snapshot(),
+            ("woodland-oak-east-02", "woodland-oak-west-01"),
+        )
 
     def test_tick_or_snapshot_failure_happens_before_file_write(self):
         application = self._application_with_gameplay()
