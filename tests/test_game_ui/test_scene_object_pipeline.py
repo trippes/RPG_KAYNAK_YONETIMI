@@ -29,7 +29,7 @@ class FakePygame:
     image = FakeImageLoader()
 
 
-def test_pipeline_loads_map_scoped_objects_and_caches_referenced_assets():
+def test_pipeline_loads_map_objects_and_reports_missing_visual_assets():
     pipeline = SceneObjectPipeline(PACKAGE_ROOT, FakePygame(), 32.0)
 
     objects = pipeline.objects_for_map("starting_valley")
@@ -37,7 +37,13 @@ def test_pipeline_loads_map_scoped_objects_and_caches_referenced_assets():
     assert len(objects) == 15
     workbench = next(obj for obj in objects if obj.object_id == "village-workbench")
     assert workbench.kind == "structure"
-    assert pipeline.loaded_asset_count == 3
+    assert pipeline.loaded_asset_count == 0
+    assert {issue.asset_id for issue in pipeline.catalog.validate_assets()} == {
+        "prop.rock.large",
+        "flora.shrub.green",
+        "flora.plant.wildflower",
+        "structure.workbench",
+    }
     assert pipeline.objects_for_map("missing_map") == ()
 
 

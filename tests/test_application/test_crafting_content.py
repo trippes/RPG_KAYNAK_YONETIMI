@@ -46,7 +46,11 @@ class TestCraftingContent(unittest.TestCase):
             shutil.copytree(PACKAGE, target)
             path = target / "starter_content.json"
             data = json.loads(path.read_text(encoding="utf-8"))
-            data["production"]["recipes"][3]["structure_part_bindings"][0]["part_definition_id"] = "missing_part"
+            floor_recipe = next(
+                recipe for recipe in data["production"]["recipes"]
+                if recipe["recipe_id"] == "wooden_floor_panel"
+            )
+            floor_recipe["structure_part_bindings"][0]["part_definition_id"] = "missing_part"
             path.write_text(json.dumps(data), encoding="utf-8")
             with self.assertRaisesRegex(ContentDefinitionError, "unknown structure part"):
                 load_production_definitions(package_path=target)

@@ -6,7 +6,6 @@ from unittest.mock import patch
 from pathlib import Path
 
 from core.domain.spatial import LocalHexPosition, axial_to_world_point
-from resources import Quantity, ResourceType, ResourceUnit
 
 from application import GameApplication
 from application.content_loader import load_content_package
@@ -186,9 +185,7 @@ class TestContentPack(unittest.TestCase):
         )
         self.assertEqual(activity.activity_type, "gather")
         self.assertEqual(activity.target_id, "herb_patch_01")
-        application.holder.current.inventories["player"].add(
-            ResourceType("wood"), Quantity(2, ResourceUnit.ITEM),
-        )
+        application.holder.current.inventories["player"].add_item("wood", 2)
         job = service.start_production(
             "wooden_plank", "player", "village-workbench",
         )
@@ -203,7 +200,7 @@ class TestContentPack(unittest.TestCase):
                 "schema_version": 1,
                 "nodes": [{
                     "id": "oak_01",
-                    "resource_type": "wood",
+                    "resource_type": "log",
                     "unit": "item",
                     "initial_quantity": 10,
                     "capacity": 20,
@@ -239,7 +236,7 @@ class TestContentPack(unittest.TestCase):
             self.assertIsNotNone(node)
             self.assertEqual(node.quantity.value, 10)
             self.assertEqual(node.capacity.value, 20)
-            self.assertEqual(node.resource_type.value, "wood")
+            self.assertEqual(node.resource_type.value, "log")
             self.assertEqual(node.gathering_duration_ticks.value, 60)
 
 
