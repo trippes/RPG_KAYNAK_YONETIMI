@@ -1884,7 +1884,7 @@ class GameplayService:
             tuple((resource.value, quantity.value, quantity.unit.value)
                   for resource, quantity in inventory.snapshot()),
             inventory.item_snapshot(),
-            inventory.total_weight(bundle.items, bundle.resource_definitions),
+            inventory.total_weight(bundle.items),
         )
 
     def consume_item(self, actor_id: str, inventory_id: str, resource_id: str) -> int:
