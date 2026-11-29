@@ -405,7 +405,7 @@ class HexWorldSnapshot:
                     raw["created_by_actor_id"],
                     raw.get("placement_layer", "ground" if raw["part_definition_id"] == "wooden_floor_panel" else "structure"),
                     raw.get("blocks_movement", raw["part_definition_id"] != "wooden_floor_panel"),
-                    raw.get("blocks_placement", raw["part_definition_id"] != "wooden_floor_panel"),
+                    raw.get("blocks_placement", True),
                     raw.get("supports_placement", raw["part_definition_id"] == "wooden_floor_panel"),
                 ))
             except (KeyError, TypeError, ValueError) as error:
