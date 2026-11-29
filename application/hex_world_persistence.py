@@ -16,7 +16,7 @@ from .hex_world_runtime import HexWorldRuntime
 
 
 HEX_WORLD_SCHEMA = "rpg-hex-world"
-HEX_WORLD_SCHEMA_VERSION = 4
+HEX_WORLD_SCHEMA_VERSION = 5
 
 
 class HexWorldPersistenceError(ValueError):
@@ -98,6 +98,7 @@ class HexWorldStructureRecord:
     blocks_movement: bool = False
     blocks_placement: bool = True
     supports_placement: bool = False
+    blocks_npc_vision: bool = False
 
     @classmethod
     def from_placement(cls, placement):
@@ -106,6 +107,7 @@ class HexWorldStructureRecord:
             placement.footprint_cells, placement.created_by_actor_id,
             placement.placement_layer, placement.blocks_movement,
             placement.blocks_placement, placement.supports_placement,
+            placement.blocks_npc_vision,
         )
 
     def to_dict(self) -> dict[str, object]:
@@ -125,6 +127,7 @@ class HexWorldStructureRecord:
             "blocks_movement": self.blocks_movement,
             "blocks_placement": self.blocks_placement,
             "supports_placement": self.supports_placement,
+            "blocks_npc_vision": self.blocks_npc_vision,
         }
 
 
@@ -284,7 +287,7 @@ class HexWorldSnapshot:
         if data.get("schema") != HEX_WORLD_SCHEMA:
             raise HexWorldPersistenceError("Unknown hex-world schema identifier.")
         version = data.get("schema_version")
-        if type(version) is not int or version not in {1, 2, 3, HEX_WORLD_SCHEMA_VERSION}:
+        if type(version) is not int or version not in {1, 2, 3, 4, HEX_WORLD_SCHEMA_VERSION}:
             raise HexWorldPersistenceError("Unsupported hex-world snapshot version.")
         fields = set(data)
         if version >= 3:
@@ -368,13 +371,17 @@ class HexWorldSnapshot:
                 "structure_id", "part_definition_id", "position",
                 "footprint_cells", "created_by_actor_id",
             }
-            current_structure_fields = legacy_structure_fields | {
+            version_four_structure_fields = legacy_structure_fields | {
                 "placement_layer", "blocks_movement", "blocks_placement",
                 "supports_placement",
             }
-            if not isinstance(raw, Mapping) or set(raw) != (
-                current_structure_fields if version >= 4 else legacy_structure_fields
-            ):
+            current_structure_fields = version_four_structure_fields | {"blocks_npc_vision"}
+            expected_structure_fields = (
+                current_structure_fields if version >= 5
+                else version_four_structure_fields if version == 4
+                else legacy_structure_fields
+            )
+            if not isinstance(raw, Mapping) or set(raw) != expected_structure_fields:
                 raise HexWorldPersistenceError("Malformed structure placement record.")
             position = raw["position"]
             if not isinstance(position, Mapping) or set(position) != {
@@ -407,6 +414,7 @@ class HexWorldSnapshot:
                     raw.get("blocks_movement", raw["part_definition_id"] != "wooden_floor_panel"),
                     raw.get("blocks_placement", True),
                     raw.get("supports_placement", raw["part_definition_id"] == "wooden_floor_panel"),
+                    raw.get("blocks_npc_vision", raw["part_definition_id"] == "wooden_wall_panel"),
                 ))
             except (KeyError, TypeError, ValueError) as error:
                 raise HexWorldPersistenceError("Invalid structure placement record.") from error
@@ -570,6 +578,7 @@ class HexWorldSnapshot:
                     item.footprint_cells, item.created_by_actor_id,
                     item.placement_layer, item.blocks_movement,
                     item.blocks_placement, item.supports_placement,
+                    item.blocks_npc_vision,
                 ) for item in self.structures
             ))
         except Exception as error:
