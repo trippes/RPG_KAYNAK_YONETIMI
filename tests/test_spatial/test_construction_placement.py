@@ -29,7 +29,8 @@ def make_map(valid_cells=((0, 0), (1, 0), (0, 1), (-1, 0)) , blocked=()):
 
 
 def request(point=WorldPoint(0, 0), *, footprint=(WorldPoint(0, 0),),
-            rotation=0, support=False, permission=True, map_id="village"):
+            rotation=0, support=False, permission=True, map_id="village",
+            blocks_movement=False):
     return ConstructionPlacementRequest(
         "wall.basic",
         ConstructionPosition(map_id, point, rotation_degrees=rotation),
@@ -37,6 +38,7 @@ def request(point=WorldPoint(0, 0), *, footprint=(WorldPoint(0, 0),),
         "player",
         support,
         permission,
+        blocks_movement=blocks_movement,
     )
 
 
@@ -123,7 +125,7 @@ class ConstructionPlacementTests(unittest.TestCase):
 
     def test_overlap_and_support_are_independent_reasons(self):
         result = ConstructionPlacementValidator.validate(
-            request(support=True),
+            request(support=True, blocks_movement=True),
             snapshot(occupied={HexCoord(0, 0): "existing"}),
         )
         self.assertIn(PlacementFailureReason.OVERLAP, result.reasons)
