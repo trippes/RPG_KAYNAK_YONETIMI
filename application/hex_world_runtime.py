@@ -100,6 +100,7 @@ class HexWorldStructurePlacement:
     blocks_movement: bool = False
     blocks_placement: bool = True
     supports_placement: bool = False
+    blocks_npc_vision: bool = False
 
     def __post_init__(self):
         for name in ("structure_id", "part_definition_id", "created_by_actor_id"):
@@ -110,7 +111,7 @@ class HexWorldStructurePlacement:
             raise TypeError("position must be a ConstructionPosition.")
         if not isinstance(self.placement_layer, str) or not self.placement_layer.strip():
             raise ValueError("placement_layer must be a non-empty string.")
-        for name in ("blocks_movement", "blocks_placement", "supports_placement"):
+        for name in ("blocks_movement", "blocks_placement", "supports_placement", "blocks_npc_vision"):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"{name} must be boolean.")
         cells = tuple(self.footprint_cells)
@@ -321,6 +322,7 @@ class HexWorldRuntime:
             request.blocks_movement,
             request.blocks_placement,
             request.supports_placement,
+            request.blocks_npc_vision,
         )
         self._structure_placements[structure_id] = placement
         for cell in footprint:
