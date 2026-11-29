@@ -6,7 +6,7 @@
       "category": "floor",
       "placement_layer": "ground",
       "blocks_movement": false,
-      "blocks_placement": false,
+      "blocks_placement": true,
       "supports_placement": true,
       "geometry": {
         "shape_kind": "rectangle",
