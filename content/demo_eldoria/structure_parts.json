@@ -26,7 +26,8 @@
       "durability": 100,
       "placement_rule_ids": [
         "floor"
-      ]
+      ],
+      "blocks_npc_vision": false
     },
     {
       "part_definition_id": "wooden_wall_panel",
@@ -46,7 +47,8 @@
       "durability": 100,
       "placement_rule_ids": [
         "wall"
-      ]
+      ],
+      "blocks_npc_vision": true
     },
     {
       "part_definition_id": "wooden_post",
@@ -66,7 +68,8 @@
       "durability": 100,
       "placement_rule_ids": [
         "support"
-      ]
+      ],
+      "blocks_npc_vision": false
     },
     {
       "part_definition_id": "wooden_door",
@@ -86,7 +89,8 @@
       "durability": 100,
       "placement_rule_ids": [
         "door"
-      ]
+      ],
+      "blocks_npc_vision": false
     },
     {
       "part_definition_id": "wooden_window",
@@ -106,7 +110,8 @@
       "durability": 100,
       "placement_rule_ids": [
         "window"
-      ]
+      ],
+      "blocks_npc_vision": false
     },
     {
       "part_definition_id": "wooden_roof_panel",
@@ -126,7 +131,8 @@
       "durability": 100,
       "placement_rule_ids": [
         "roof"
-      ]
+      ],
+      "blocks_npc_vision": false
     }
   ]
 }
