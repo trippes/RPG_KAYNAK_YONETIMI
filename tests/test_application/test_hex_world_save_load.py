@@ -267,3 +267,25 @@ def test_blocking_structure_prevents_actor_movement(tmp_path):
     result = runtime.move_to("hero", LocalHexPosition(2, 0))
     assert not result.success
     assert runtime.entity("hero").position.cell == LocalHexPosition(1, 0)
+
+
+def test_game_application_save_load_preserves_structure_layer_and_collision_flags(tmp_path):
+    app, _bundle, runtime = make_application(tmp_path)
+    anchor = axial_to_world_point(HexCoord(2, 0), runtime.HEX_SIZE)
+    runtime.restore_structure_placements((
+        HexWorldStructurePlacement(
+            "structure-00000010", "test_rug",
+            ConstructionPosition("field", anchor), (HexCoord(2, 0),), "hero",
+            "surface", False, True, False,
+        ),
+    ))
+
+    save_path = tmp_path / "structure-behavior-save.json"
+    app.save(save_path)
+    loaded = app.load(save_path)
+    restored = loaded.hex_world_runtime.structure_placements()[0]
+
+    assert restored.placement_layer == "surface"
+    assert restored.blocks_movement is False
+    assert restored.blocks_placement is True
+    assert restored.supports_placement is False
