@@ -802,3 +802,13 @@ def test_humanoid_body_yaw_uses_inverse_world_projection():
     for facing in view._humanoid_body_animator.DIRECTIONS:
         yaw = view._humanoid_body_yaw(facing)
         assert 0.0 <= yaw < math.tau
+
+
+def test_player_actor_uses_foreground_render_layer():
+    from types import SimpleNamespace
+
+    assert HexGameplayView._actor_render_layer(
+        SimpleNamespace(kind="player")
+    ) > HexGameplayView._actor_render_layer(
+        SimpleNamespace(kind="npc")
+    )
