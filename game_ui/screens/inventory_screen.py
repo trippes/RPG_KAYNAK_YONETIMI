@@ -193,7 +193,7 @@ class InventoryScreen:
             if slot is not None and slot < len(entries) and entries[slot] is not None:
                 kind, entry_id, _amount = entries[slot]
                 self.selected = slot
-                if kind == "item" and entry_id == "wooden_floor_panel":
+                if kind == "item" and entry_id in {"wooden_floor_panel", "wooden_wall_panel"}:
                     self.context_menu_item_id = entry_id
                     x, y = state.mouse_pos
                     self.context_menu_position = (
@@ -207,8 +207,8 @@ class InventoryScreen:
                 item_id = self.context_menu_item_id
                 self.context_menu_position = None
                 self.context_menu_item_id = None
-                if item_id == "wooden_floor_panel":
-                    return "place_item:wooden_floor_panel"
+                if item_id in {"wooden_floor_panel", "wooden_wall_panel"}:
+                    return f"place_item:{item_id}"
             self.context_menu_position = None
             self.context_menu_item_id = None
         if state.pressed("left"):
