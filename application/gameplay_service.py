@@ -328,6 +328,82 @@ class GameplayService:
     def is_tree_felled(self, tree_id: str) -> bool:
         return self._current_bundle().felled_trees.is_felled(tree_id)
 
+    def _structure_part_placement_request(self, actor_id: str, part_definition_id: str, position):
+        """Resolve one placeable inventory part into an authoritative request."""
+        from .construction_placement import ConstructionPlacementRequest
+        from .content_pack import load_structure_part_catalog
+
+        bundle = self._current_bundle()
+        self._require_actor_in_active_world(bundle, actor_id)
+        runtime = bundle.hex_world_runtime
+        if runtime is None:
+            raise GameplayServiceError("An initialized hex world is required for construction.")
+        catalog = load_structure_part_catalog(
+            package_path=getattr(self, "_content_package_path", None)
+        )
+        part = catalog.part(part_definition_id)
+        if part is None:
+            raise GameplayServiceError(
+                f"The active content package has no structure part '{part_definition_id}'."
+            )
+        return ConstructionPlacementRequest.from_part_definition(
+            part, position, actor_id,
+        )
+
+    def preview_structure_part_placement(self, actor_id: str, part_definition_id: str, position):
+        """Preview a structure part without consuming inventory or mutating the world."""
+        from .construction_placement import ConstructionPlacementService
+
+        bundle = self._current_bundle()
+        request = self._structure_part_placement_request(
+            actor_id, part_definition_id, position,
+        )
+        runtime = bundle.hex_world_runtime
+        return ConstructionPlacementService(
+            lambda: runtime.construction_snapshot(position.map_id),
+            runtime,
+        ).preview(request)
+
+    def place_structure_part(
+        self, actor_id: str, inventory_id: str, part_definition_id: str, position,
+    ):
+        """Consume one matching part only after its atomic world placement succeeds."""
+        from .construction_placement import ConstructionPlacementService
+
+        bundle = self._current_bundle()
+        inventory = self._inventory_for_actor(bundle, actor_id, inventory_id)
+        if inventory.item_quantity(part_definition_id) < 1:
+            raise GameplayServiceError(
+                f"An inventory item '{part_definition_id}' is required."
+            )
+        request = self._structure_part_placement_request(
+            actor_id, part_definition_id, position,
+        )
+        runtime = bundle.hex_world_runtime
+        item_state = inventory.item_snapshot()
+        inventory.remove_item(part_definition_id, 1)
+        try:
+            result = ConstructionPlacementService(
+                lambda: runtime.construction_snapshot(position.map_id),
+                runtime,
+            ).try_commit(request)
+            if not result.valid:
+                inventory._restore_item_snapshot(item_state)
+            return result
+        except Exception:
+            inventory._restore_item_snapshot(item_state)
+            raise
+
+    def preview_wooden_wall_placement(self, actor_id: str, position):
+        return self.preview_structure_part_placement(
+            actor_id, "wooden_wall_panel", position,
+        )
+
+    def place_wooden_wall(self, actor_id: str, inventory_id: str, position):
+        return self.place_structure_part(
+            actor_id, inventory_id, "wooden_wall_panel", position,
+        )
+
     def _wooden_floor_placement_request(self, actor_id: str, position):
         """Build a validated one-cell wooden-floor placement request."""
         from .construction_placement import ConstructionPlacementRequest
