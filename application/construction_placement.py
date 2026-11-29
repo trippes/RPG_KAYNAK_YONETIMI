@@ -44,6 +44,8 @@ class ConstructionPlacementRequest:
     has_permission: bool = True
     placement_layer: str = "ground"
     blocks_placement: bool = True
+    blocks_movement: bool = False
+    supports_placement: bool = False
 
     @classmethod
     def from_part_definition(
@@ -73,6 +75,8 @@ class ConstructionPlacementRequest:
             has_permission,
             part_definition.placement_layer,
             part_definition.blocks_placement,
+            part_definition.blocks_movement,
+            part_definition.supports_placement,
         )
 
     def __post_init__(self) -> None:
@@ -95,6 +99,8 @@ class ConstructionPlacementRequest:
             raise ValueError("placement_layer must be a non-empty string.")
         if not isinstance(self.blocks_placement, bool):
             raise TypeError("blocks_placement must be boolean.")
+        if not isinstance(self.blocks_movement, bool) or not isinstance(self.supports_placement, bool):
+            raise TypeError("Structure behavior flags must be boolean.")
         object.__setattr__(self, "footprint_local_points", points)
 
 
