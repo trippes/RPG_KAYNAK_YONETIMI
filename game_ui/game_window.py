@@ -604,12 +604,21 @@ class GameWindow:
         return True
 
     def _handle_window_result(self, result, window_id):
-        if result == "place_item:wooden_floor_panel":
+        if isinstance(result, str) and result.startswith("place_item:"):
+            item_id = result.partition(":")[2]
             self.window_manager.close(window_id)
             world = self.screens.get(self.gameplay_screen)
-            begin = getattr(world, "begin_wooden_floor_placement", None)
+            if item_id == "wooden_floor_panel":
+                begin = getattr(world, "begin_wooden_floor_placement", None)
+            elif item_id == "wooden_wall_panel":
+                begin = getattr(world, "begin_structure_placement", None)
+            else:
+                begin = None
             if callable(begin):
-                begin()
+                if item_id == "wooden_wall_panel":
+                    begin(item_id)
+                else:
+                    begin()
             else:
                 self._set_notice("Yerleştirme modu açılamadı.", "error")
         elif result in self.window_manager.windows:
