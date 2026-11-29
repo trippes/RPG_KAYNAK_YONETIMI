@@ -29,7 +29,7 @@ Placed non-ground structure parts are read from the same structure-part catalog 
 
 Structure volumes share depth sorting with NPCs and scene props. The controlled player uses a dedicated foreground render layer and is not removed by actor viewport culling, so an opaque wall volume cannot completely hide the player. This is an intentional player-readability rule; it does not reveal NPCs through walls.
 
-The renderer currently provides a generic solid-volume presentation for placed structure parts. Dedicated door, window, roof and transparency materials remain later visual stages.
+The renderer currently provides a generic solid-volume presentation for placed structure parts. Dedicated door, window, roof and transparency materials remain later visual stages. The wooden wall panel is also available from the inventory's right-click `Yerleştir` action and uses the same preview/commit/cancel flow as the floor panel; its single-hex footprint and wall collision/vision capabilities come from the structure-part definition.
 
 ## Save compatibility
 
