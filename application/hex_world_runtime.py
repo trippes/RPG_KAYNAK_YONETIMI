@@ -96,6 +96,10 @@ class HexWorldStructurePlacement:
     position: ConstructionPosition
     footprint_cells: tuple[HexCoord, ...]
     created_by_actor_id: str
+    placement_layer: str = "ground"
+    blocks_movement: bool = False
+    blocks_placement: bool = True
+    supports_placement: bool = False
 
     def __post_init__(self):
         for name in ("structure_id", "part_definition_id", "created_by_actor_id"):
@@ -104,6 +108,11 @@ class HexWorldStructurePlacement:
                 raise ValueError(f"{name} must be a non-empty string.")
         if not isinstance(self.position, ConstructionPosition):
             raise TypeError("position must be a ConstructionPosition.")
+        if not isinstance(self.placement_layer, str) or not self.placement_layer.strip():
+            raise ValueError("placement_layer must be a non-empty string.")
+        for name in ("blocks_movement", "blocks_placement", "supports_placement"):
+            if not isinstance(getattr(self, name), bool):
+                raise TypeError(f"{name} must be boolean.")
         cells = tuple(self.footprint_cells)
         if not cells or any(not isinstance(cell, HexCoord) for cell in cells):
             raise ValueError("footprint_cells must contain HexCoord values.")
@@ -228,12 +237,14 @@ class HexWorldRuntime:
         map_definition = self.map_definition(map_id)
         supported = self._construction_support.supported_foundation_cells(map_definition)
         occupied: dict[HexCoord, str] = {}
+        occupied_layers: dict[HexCoord, set[str]] = {}
         for occupant in self._occupancy.snapshot():
             if occupant.position.map_id == map_id:
                 occupied.setdefault(occupant.position.cell.to_hex_coord(), occupant.entity_id)
-        for (placed_map_id, cell), structure_id in self._structure_cells.items():
-            if placed_map_id == map_id:
-                occupied[cell] = structure_id
+        for placement in self._structure_placements.values():
+            if placement.position.map_id == map_id:
+                for cell in placement.footprint_cells:
+                    occupied_layers.setdefault(cell, set()).add(placement.placement_layer)
         return ConstructionPlacementSnapshot(
             map_definition=map_definition,
             hex_size=self.HEX_SIZE,
@@ -241,6 +252,7 @@ class HexWorldRuntime:
             occupied_cells=occupied,
             supported_cells=supported,
             state_revision=self._state_revision,
+            occupied_layers=occupied_layers,
         )
 
     @_runtime_state_locked
@@ -289,7 +301,11 @@ class HexWorldRuntime:
                 for occupant in self._occupancy.snapshot()
             ):
                 return False
-            if (map_id, cell) in self._structure_cells:
+            if request.blocks_placement and any(
+                placed.position.map_id == map_id and placed.placement_layer == request.placement_layer
+                and placed.blocks_placement and cell in placed.footprint_cells
+                for placed in self._structure_placements.values()
+            ):
                 return False
         structure_id = f"structure-{self._next_structure_id:08d}"
         placement = HexWorldStructurePlacement(
@@ -298,10 +314,15 @@ class HexWorldRuntime:
             request.position,
             footprint,
             request.actor_id,
+            request.placement_layer,
+            False,
+            request.blocks_placement,
+            False,
         )
         self._structure_placements[structure_id] = placement
         for cell in footprint:
-            self._structure_cells[(map_id, cell)] = structure_id
+            if placement.blocks_placement:
+                self._structure_cells[(map_id, cell)] = structure_id
         self._next_structure_id += 1
         self._state_revision += 1
         return True
@@ -333,17 +354,16 @@ class HexWorldRuntime:
                 local = LocalHexPosition.from_hex_coord(cell)
                 if not map_definition.has_cell(local) or map_definition.is_blocked(local):
                     raise ValueError("Structure footprint is outside walkable map cells.")
-                # Ground floor panels are walkable surfaces, not spatial blockers.
-                # Actors may legitimately stand on them when a save is restored.
-                if item.part_definition_id != "wooden_floor_panel" and any(
+                if item.blocks_movement and any(
                     occupant.position.map_id == map_id and occupant.position.cell == local
                     for occupant in self._occupancy.snapshot()
                 ):
                     raise ValueError("Structure footprint overlaps a spatial occupant.")
                 key = (map_id, cell)
-                if key in staged_cells:
-                    raise ValueError("Structure footprints overlap.")
-                staged_cells[key] = item.structure_id
+                if item.blocks_placement and key in staged_cells:
+                    raise ValueError("Structure footprints overlap in the same placement layer.")
+                if item.blocks_placement:
+                    staged_cells[key] = item.structure_id
         self._structure_placements = {item.structure_id: item for item in records}
         self._structure_cells = staged_cells
         numeric_ids = [
@@ -540,6 +560,8 @@ class HexWorldRuntime:
         )
         if not result.success:
             return result
+        if any(placement.blocks_movement and placement.position.map_id == destination.map_id and target.to_hex_coord() in placement.footprint_cells for placement in self._structure_placements.values()):
+            return MovementResult(False, entity.position, MovementFailureReason.OCCUPIED_CELL, "Target cell is blocked by a placed structure.")
         if (
             not entity.profile.ignores_occupancy
             and not self._occupancy.can_enter(destination, excluding=entity_id)
@@ -643,6 +665,8 @@ class HexWorldRuntime:
         validation = MovementRules.evaluate(request, map_definition)
         if not validation.success:
             return validation
+        if any(placement.blocks_movement and placement.position.map_id == target.map_id and target_cell.to_hex_coord() in placement.footprint_cells for placement in self._structure_placements.values()):
+            return MovementResult(False, entity.position, MovementFailureReason.OCCUPIED_CELL, "Target cell is blocked by a placed structure.")
         if (
             not entity.profile.ignores_occupancy
             and not self._occupancy.can_enter(target, excluding=entity_id)
