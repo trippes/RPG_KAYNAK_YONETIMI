@@ -306,7 +306,7 @@ class HexWorldRuntime:
                 return False
             if request.blocks_placement and any(
                 placed.position.map_id == map_id and placed.placement_layer == request.placement_layer
-                and placed.blocks_placement and cell in placed.footprint_cells
+                and cell in placed.footprint_cells
                 for placed in self._structure_placements.values()
             ):
                 return False
@@ -325,7 +325,7 @@ class HexWorldRuntime:
         self._structure_placements[structure_id] = placement
         for cell in footprint:
             if placement.blocks_placement:
-                self._structure_cells[(map_id, cell)] = structure_id
+                self._structure_cells[(map_id, cell, placement.placement_layer)] = structure_id
         self._next_structure_id += 1
         self._state_revision += 1
         return True
@@ -363,13 +363,12 @@ class HexWorldRuntime:
                     for occupant in self._occupancy.snapshot()
                 ):
                     raise ValueError("Structure footprint overlaps a spatial occupant.")
-                key = (map_id, cell)
                 layer_key = (map_id, cell, item.placement_layer)
                 if item.blocks_placement and layer_key in staged_layers:
                     raise ValueError("Structure footprints overlap in the same placement layer.")
+                staged_layers[layer_key] = item.structure_id
                 if item.blocks_placement:
-                    staged_layers[layer_key] = item.structure_id
-                    staged_cells[key] = item.structure_id
+                    staged_cells[layer_key] = item.structure_id
         self._structure_placements = {item.structure_id: item for item in records}
         self._structure_cells = staged_cells
         numeric_ids = [
