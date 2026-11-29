@@ -1256,7 +1256,12 @@ class HexGameplayView:
             # blocking scene props. Draw them over terrain and beneath actors.
             floor_draw = renderer.pg.draw
             floor_radius = self.HEX_SIZE * self.zoom
-            for placement in runtime.structure_placements(player.position.map_id):
+            get_structure_placements = getattr(runtime, "structure_placements", None)
+            placed_structures = (
+                get_structure_placements(player.position.map_id)
+                if callable(get_structure_placements) else ()
+            )
+            for placement in placed_structures:
                 if placement.part_definition_id != "wooden_floor_panel":
                     continue
                 for cell in placement.footprint_cells:
