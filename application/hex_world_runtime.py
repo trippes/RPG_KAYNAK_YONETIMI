@@ -227,6 +227,43 @@ class HexWorldRuntime:
         )
 
     @_runtime_state_locked
+    def npc_has_line_of_sight(self, observer_id: str, target_id: str) -> bool:
+        """Return whether an NPC has an unobstructed axial line to another actor.
+
+        Only structure parts explicitly marked blocks_npc_vision participate.
+        Movement collision and player rendering are intentionally independent.
+        """
+        observer = self.entity(observer_id)
+        target = self.entity(target_id)
+        if observer.kind != "npc":
+            raise ValueError("Line-of-sight observers must be NPC entities.")
+        if not observer.active or not target.active:
+            return False
+        if observer.position.map_id != target.position.map_id:
+            return False
+
+        start = world_point_to_hex(
+            self._continuous_positions[observer_id].point, self.HEX_SIZE,
+            previous_cell=observer.position.cell.to_hex_coord(),
+        )
+        end = world_point_to_hex(
+            self._continuous_positions[target_id].point, self.HEX_SIZE,
+            previous_cell=target.position.cell.to_hex_coord(),
+        )
+        from application.npc_line_of_sight import hex_line_cells
+        line = hex_line_cells(start, end)
+        if len(line) <= 2:
+            return True
+        blocked_cells = {
+            cell
+            for placement in self._structure_placements.values()
+            if placement.position.map_id == observer.position.map_id
+            and placement.blocks_npc_vision
+            for cell in placement.footprint_cells
+        }
+        return not any(cell in blocked_cells for cell in line[1:-1])
+
+    @_runtime_state_locked
     def construction_snapshot(self, map_id: str):
         """Build placement evidence from this runtime's authoritative map and occupants.
 
