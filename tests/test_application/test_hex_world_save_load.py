@@ -228,3 +228,42 @@ def test_game_application_save_load_keeps_actor_on_placed_wooden_floor(tmp_path)
     assert restored_runtime.entity("hero").position.cell == LocalHexPosition(2, 0)
     assert len(restored_runtime.structure_placements("field")) == 1
 
+
+
+def test_structure_layers_allow_floor_and_rug_to_share_a_cell_with_actor(tmp_path):
+    _app, _bundle, runtime = make_application(tmp_path)
+    anchor = axial_to_world_point(HexCoord(0, 0), runtime.HEX_SIZE)
+    runtime.restore_structure_placements((
+        HexWorldStructurePlacement(
+            "structure-floor", "wooden_floor_panel",
+            ConstructionPosition("field", anchor), (HexCoord(0, 0),), "hero",
+            "ground", False, False, True,
+        ),
+        HexWorldStructurePlacement(
+            "structure-rug", "test_rug",
+            ConstructionPosition("field", anchor), (HexCoord(0, 0),), "hero",
+            "surface", False, True, False,
+        ),
+    ))
+
+    snapshot = runtime.construction_snapshot("field")
+    assert snapshot.occupied_layers[HexCoord(0, 0)] == frozenset({"ground", "surface"})
+    assert runtime.entity("hero").position.cell == LocalHexPosition(0, 0)
+
+
+def test_blocking_structure_prevents_actor_movement(tmp_path):
+    _app, _bundle, runtime = make_application(tmp_path)
+    runtime.remove_entity("guard")
+    anchor = axial_to_world_point(HexCoord(2, 0), runtime.HEX_SIZE)
+    runtime.restore_structure_placements((
+        HexWorldStructurePlacement(
+            "structure-wall", "wooden_wall_panel",
+            ConstructionPosition("field", anchor), (HexCoord(2, 0),), "hero",
+            "structure", True, True, False,
+        ),
+    ))
+
+    assert runtime.move_to("hero", LocalHexPosition(1, 0)).success
+    result = runtime.move_to("hero", LocalHexPosition(2, 0))
+    assert not result.success
+    assert runtime.entity("hero").position.cell == LocalHexPosition(1, 0)
