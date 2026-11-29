@@ -185,7 +185,7 @@ class InventoryScreen:
         return self.service.item(entry_id) if kind == "item" else None
 
     def handle(self, state):
-        if state.mouse_right_clicked and state.mouse_pos is not None:
+        if getattr(state, "mouse_right_clicked", False) and state.mouse_pos is not None:
             slot = self._slot_at(state.mouse_pos)
             entries = self._slot_entries()
             self.context_menu_position = None
