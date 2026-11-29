@@ -296,7 +296,7 @@ class HexWorldRuntime:
             local = LocalHexPosition.from_hex_coord(cell)
             if not map_definition.has_cell(local) or map_definition.is_blocked(local):
                 return False
-            if any(
+            if request.blocks_movement and any(
                 occupant.position.map_id == map_id and occupant.position.cell == local
                 for occupant in self._occupancy.snapshot()
             ):
@@ -315,9 +315,9 @@ class HexWorldRuntime:
             footprint,
             request.actor_id,
             request.placement_layer,
-            False,
+            request.blocks_movement,
             request.blocks_placement,
-            False,
+            request.supports_placement,
         )
         self._structure_placements[structure_id] = placement
         for cell in footprint:
@@ -339,6 +339,7 @@ class HexWorldRuntime:
         if len(ids) != len(set(ids)):
             raise ValueError("Duplicate structure placement IDs.")
         staged_cells = {}
+        staged_layers = {}
         for item in records:
             map_id = item.position.map_id
             map_definition = self.map_definition(map_id)
@@ -360,9 +361,11 @@ class HexWorldRuntime:
                 ):
                     raise ValueError("Structure footprint overlaps a spatial occupant.")
                 key = (map_id, cell)
-                if item.blocks_placement and key in staged_cells:
+                layer_key = (map_id, cell, item.placement_layer)
+                if item.blocks_placement and layer_key in staged_layers:
                     raise ValueError("Structure footprints overlap in the same placement layer.")
                 if item.blocks_placement:
+                    staged_layers[layer_key] = item.structure_id
                     staged_cells[key] = item.structure_id
         self._structure_placements = {item.structure_id: item for item in records}
         self._structure_cells = staged_cells
@@ -698,10 +701,15 @@ class HexWorldRuntime:
         if not entity.active or not entity.profile.can_move:
             return None
         map_definition = self.map_definition(entity.position.map_id)
-        blocked = (
-            frozenset() if entity.profile.ignores_occupancy
-            else self._occupancy.blocked_cells(map_definition.map_id, excluding=entity_id)
+        blocked = set() if entity.profile.ignores_occupancy else set(
+            self._occupancy.blocked_cells(map_definition.map_id, excluding=entity_id)
         )
+        blocked.update(
+            cell for placement in self._structure_placements.values()
+            if placement.position.map_id == map_definition.map_id and placement.blocks_movement
+            for cell in placement.footprint_cells
+        )
+        blocked = frozenset(blocked)
         if self.metrics is None:
             return HexPathfinder.find_path(
                 map_definition, entity.position.cell, goal, entity.profile, blocked,
