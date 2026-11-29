@@ -1574,6 +1574,7 @@ def load_structure_part_catalog(path: str | Path | None = None, *, package_path:
                 blocks_movement=record.get("blocks_movement", True),
                 blocks_placement=record.get("blocks_placement", True),
                 supports_placement=record.get("supports_placement", False),
+                blocks_npc_vision=record.get("blocks_npc_vision", False),
                 visual_asset_id=record.get("visual_asset_id"),
             )
         except (KeyError, TypeError, ValueError) as error:
