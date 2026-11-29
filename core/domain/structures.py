@@ -117,7 +117,7 @@ class StructurePartDefinition:
     durability: float = 100.0
     placement_rule_ids: tuple[str, ...] = ()
     placement_layer: str = "ground"
-    blocks_movement: bool = False
+    blocks_movement: bool = True
     blocks_placement: bool = True
     supports_placement: bool = False
     visual_asset_id: str | None = None
