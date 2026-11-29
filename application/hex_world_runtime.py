@@ -705,7 +705,8 @@ class HexWorldRuntime:
             self._occupancy.blocked_cells(map_definition.map_id, excluding=entity_id)
         )
         blocked.update(
-            cell for placement in self._structure_placements.values()
+            LocalHexPosition.from_hex_coord(cell)
+            for placement in self._structure_placements.values()
             if placement.position.map_id == map_definition.map_id and placement.blocks_movement
             for cell in placement.footprint_cells
         )
