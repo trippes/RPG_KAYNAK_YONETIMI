@@ -235,7 +235,10 @@ class HexWorldRuntime:
         from application.construction_placement import ConstructionPlacementSnapshot
 
         map_definition = self.map_definition(map_id)
-        supported = self._construction_support.supported_foundation_cells(map_definition)
+        supported = set(self._construction_support.supported_foundation_cells(map_definition))
+        for placement in self._structure_placements.values():
+            if placement.position.map_id == map_id and placement.supports_placement:
+                supported.update(placement.footprint_cells)
         occupied: dict[HexCoord, str] = {}
         occupied_layers: dict[HexCoord, set[str]] = {}
         for occupant in self._occupancy.snapshot():
