@@ -17,6 +17,7 @@ from .character_renderer import HexCharacterRenderer
 from .depth_sorter import DepthSorter
 from .terrain_renderer import HexTerrainRenderer
 from .scene_object_pipeline import SceneObjectPipeline
+from .structure_renderer import StructureRenderer
 from .character_sprite_factory import ProceduralCharacterSpriteFactory
 from .humanoid_body_3d import DEFAULT_HUMANOID_BODY
 from .humanoid_body_animation_3d import HumanoidBodyAnimator3D
@@ -61,6 +62,9 @@ class HexGameplayView:
         self.terrain = HexTerrainRenderer()
         self.characters = HexCharacterRenderer()
         self._scene_pipeline = None
+        self._structure_renderer = StructureRenderer()
+        self._structure_catalog = None
+        self._structure_catalog_loaded = False
         self._character_sprite_factory = None
         self._player_animator = None
         self._humanoid_body_renderer = HumanoidBodyRenderer3D()
@@ -1107,6 +1111,24 @@ class HexGameplayView:
             package_path, renderer.pg, self.HEX_SIZE,
         )
 
+    def _ensure_structure_catalog(self):
+        """Load the active package's immutable structure-part definitions once."""
+        if self._structure_catalog_loaded:
+            return self._structure_catalog
+        self._structure_catalog_loaded = True
+        from application.content_pack import load_structure_part_catalog
+
+        package_path = getattr(self.service, "_content_package_path", None)
+        try:
+            self._structure_catalog = load_structure_part_catalog(
+                package_path=package_path,
+            )
+        except (OSError, TypeError, ValueError):
+            # A view without a configured content package can still render
+            # terrain and actors; placed structures simply have no visual data.
+            self._structure_catalog = None
+        return self._structure_catalog
+
     def _is_container_entity(self, entity) -> bool:
         """Resolve container presentation from its capability, not runtime kind.
 
@@ -1205,6 +1227,9 @@ class HexGameplayView:
             drawn_scene_count = 0
             drawn_actor_count = 0
             drawn_container_count = 0
+            visible_structure_count = 0
+            culled_structure_count = 0
+            drawn_structure_count = 0
             cells = sorted(
                 map_definition.valid_cells,
                 key=lambda position: (position.r, position.q),
@@ -1346,6 +1371,37 @@ class HexGameplayView:
                         False,
                     ))
 
+            structure_placements = getattr(runtime, "structure_placements", None)
+            if callable(structure_placements):
+                placements = structure_placements(player.position.map_id)
+                if any(item.placement_layer != "ground" for item in placements):
+                    catalog = self._ensure_structure_catalog()
+                    if catalog is not None:
+                        for placement in placements:
+                            if placement.placement_layer == "ground":
+                                continue
+                            definition = catalog.part(placement.part_definition_id)
+                            if definition is None:
+                                continue
+                            foot = self.transform.world_point_to_screen(
+                                placement.position.point,
+                            )
+                            if not self._structure_renderer.is_visible(
+                                placement, definition, self.transform, panel, self.zoom,
+                            ):
+                                culled_structure_count += 1
+                                continue
+                            visible_structure_count += 1
+                            draw_items.append((
+                                1,
+                                foot[1],
+                                f"structure:{placement.structure_id}",
+                                "structure",
+                                (placement, definition),
+                                foot,
+                                False,
+                            ))
+
             ordered_items = DepthSorter.sort_by_depth(
                 draw_items,
                 lambda item: (item[0], item[1]),
@@ -1354,6 +1410,13 @@ class HexGameplayView:
             self._player_body_triangle_count = 0
             self._npc_body_triangle_count = 0
             for _, _, _, item_type, item, foot, moving in ordered_items:
+                if item_type == "structure":
+                    placement, definition = item
+                    self._structure_renderer.draw(
+                        renderer, placement, definition, self.transform, self.zoom,
+                    )
+                    drawn_structure_count += 1
+                    continue
                 if item_type == "scene":
                     if not self._scene_pipeline.draw(
                         renderer, item, foot, self.zoom
@@ -1490,6 +1553,9 @@ class HexGameplayView:
                 "total_npcs": sum(1 for entity in entities if entity.kind == "npc"),
                 "drawn_actors": drawn_actor_count,
                 "drawn_containers": drawn_container_count,
+                "visible_structures": visible_structure_count,
+                "culled_structures": culled_structure_count,
+                "drawn_structures": drawn_structure_count,
                 "total_containers": sum(
                     1 for entity in entities if self._is_container_entity(entity)
                 ),
