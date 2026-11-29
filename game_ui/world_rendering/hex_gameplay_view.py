@@ -1290,14 +1290,14 @@ class HexGameplayView:
                         entity.position.cell.to_hex_coord()
                     )
                     moving = False
-                if not (
+                if entity.kind != "player" and not (
                     panel.left - actor_margin_x <= foot[0] <= panel.right + actor_margin_x
                     and panel.top - actor_margin_y <= foot[1] <= panel.bottom + actor_margin_y
                 ):
                     culled_actor_count += 1
                     continue
-                # The player is a persistent focal point: render after world
-                # props so opaque foreground art can never hide the controlled actor.
+                # The player is a persistent focal point: never cull it and
+                # render it after world props so foreground art cannot hide it.
                 draw_items.append((
                     3 if entity.kind == "player" else 1,
                     foot[1],
