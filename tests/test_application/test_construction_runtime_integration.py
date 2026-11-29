@@ -96,7 +96,8 @@ class TestConstructionRuntimeIntegration(unittest.TestCase):
             )
         )
         updated = self.runtime.construction_snapshot("forest")
-        self.assertIn(HexCoord(1, 0), updated.occupied_cells)
+        self.assertIn(HexCoord(1, 0), updated.occupied_layers)
+        self.assertIn("ground", updated.occupied_layers[HexCoord(1, 0)])
         self.assertEqual(
             len(self.runtime.structure_placements("forest")), 1
         )
