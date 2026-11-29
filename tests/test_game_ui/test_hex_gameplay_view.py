@@ -812,3 +812,84 @@ def test_player_actor_uses_foreground_render_layer():
     ) > HexGameplayView._actor_render_layer(
         SimpleNamespace(kind="npc")
     )
+
+
+def test_gameplay_view_draws_placed_wall_before_persistent_player():
+    from application.hex_world_runtime import (
+        HexWorldRuntime,
+        HexWorldStructurePlacement,
+    )
+    from core.domain.spatial import (
+        ConstructionPosition,
+        axial_to_world_point,
+        HexCoord,
+    )
+
+    map_definition = parse_hex_map({
+        "schema_version": 2,
+        "map_id": "village",
+        "name": "Village",
+        "geometry": {
+            "type": "hex_axial",
+            "orientation": "pointy_top",
+            "coordinate_system": "axial",
+        },
+        "terrain_ids": ["grass"],
+        "default_terrain": "grass",
+        "valid_cells": [[0, 0], [1, 0], [2, 0]],
+        "cell_overrides": [],
+        "transitions": [],
+    })
+    runtime = HexWorldRuntime({"village": map_definition})
+    runtime.register_entity(
+        "hero",
+        "player",
+        EntityPosition("village", LocalHexPosition(0, 0)),
+        MovementProfile(),
+    )
+    runtime.restore_structure_placements((
+        HexWorldStructurePlacement(
+            "wall-1",
+            "wooden_wall_panel",
+            ConstructionPosition(
+                "village",
+                axial_to_world_point(HexCoord(1, 0), runtime.HEX_SIZE),
+            ),
+            (HexCoord(1, 0),),
+            "hero",
+            "structure",
+            True,
+            True,
+            False,
+            True,
+        ),
+    ))
+    service = FakeService()
+    service.hex_world_runtime = runtime
+    service._content_package_path = None
+    view = HexGameplayView(service)
+    definition = SimpleNamespace(
+        geometry=SimpleNamespace(width=2.0, depth=0.2, height=2.0),
+    )
+    view._structure_catalog = SimpleNamespace(
+        part=lambda part_id: definition if part_id == "wooden_wall_panel" else None,
+    )
+    view._structure_catalog_loaded = True
+    draw_order = []
+    view._structure_renderer.draw = lambda *_args: draw_order.append("wall") or True
+    view._humanoid_body_renderer.draw = (
+        lambda *_args, **_kwargs: draw_order.append("player") or 0
+    )
+    renderer = SimpleNamespace(
+        pg=pygame,
+        surface=pygame.Surface((800, 600)),
+        width=800,
+        height=600,
+        text=lambda *_args, **_kwargs: None,
+    )
+
+    assert view.render(renderer) is True
+
+    assert draw_order == ["wall", "player"]
+    assert view.render_stats["visible_structures"] == 1
+    assert view.render_stats["drawn_structures"] == 1
