@@ -187,7 +187,7 @@ class HexWorldRuntime:
         self._state_lock = RLock()
         self._state_revision = 0
         self._structure_placements: dict[str, HexWorldStructurePlacement] = {}
-        self._structure_cells: dict[tuple[str, HexCoord], str] = {}
+        self._structure_cells: dict[tuple[str, HexCoord, str], str] = {}
         self._next_structure_id = 1
         self._construction_support = ConstructionSupportService()
 
@@ -412,6 +412,13 @@ class HexWorldRuntime:
             raise TypeError("profile must be a MovementProfile.")
         if map_definition.is_blocked(position.cell) and not profile.can_traverse_blocked_cells:
             raise ValueError("Entity cannot be placed on a blocked cell.")
+        if any(
+            placement.blocks_movement
+            and placement.position.map_id == position.map_id
+            and position.cell.to_hex_coord() in placement.footprint_cells
+            for placement in self._structure_placements.values()
+        ):
+            raise ValueError("Entity cannot be placed inside a movement-blocking structure.")
         if continuous_position is None:
             center = axial_to_world_point(position.cell.to_hex_coord(), self.HEX_SIZE)
             continuous_position = ContinuousEntityPosition(position.map_id, center)
