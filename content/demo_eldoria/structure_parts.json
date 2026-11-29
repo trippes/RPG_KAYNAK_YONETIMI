@@ -4,6 +4,10 @@
     {
       "part_definition_id": "wooden_floor_panel",
       "category": "floor",
+      "placement_layer": "ground",
+      "blocks_movement": false,
+      "blocks_placement": false,
+      "supports_placement": true,
       "geometry": {
         "shape_kind": "rectangle",
         "width": 2,
@@ -27,6 +31,9 @@
     {
       "part_definition_id": "wooden_wall_panel",
       "category": "wall",
+      "placement_layer": "structure",
+      "blocks_movement": true,
+      "blocks_placement": true,
       "geometry": {
         "shape_kind": "rectangle",
         "width": 2,
@@ -44,6 +51,9 @@
     {
       "part_definition_id": "wooden_post",
       "category": "support",
+      "placement_layer": "structure",
+      "blocks_movement": true,
+      "blocks_placement": true,
       "geometry": {
         "shape_kind": "box",
         "width": 0.3,
@@ -61,6 +71,9 @@
     {
       "part_definition_id": "wooden_door",
       "category": "door",
+      "placement_layer": "structure",
+      "blocks_movement": true,
+      "blocks_placement": true,
       "geometry": {
         "shape_kind": "rectangle",
         "width": 1,
@@ -78,6 +91,9 @@
     {
       "part_definition_id": "wooden_window",
       "category": "window",
+      "placement_layer": "structure",
+      "blocks_movement": true,
+      "blocks_placement": true,
       "geometry": {
         "shape_kind": "rectangle",
         "width": 1,
@@ -95,6 +111,9 @@
     {
       "part_definition_id": "wooden_roof_panel",
       "category": "roof",
+      "placement_layer": "overhead",
+      "blocks_movement": false,
+      "blocks_placement": true,
       "geometry": {
         "shape_kind": "rectangle",
         "width": 2,
