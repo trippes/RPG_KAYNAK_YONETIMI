@@ -23,6 +23,14 @@ The player is not subject to world-prop culling and is assigned a foreground ren
 
 The runtime remains the sole owner of placed structures. The catalog remains the source of part capabilities; placement requests carry the resolved capabilities into the runtime record so save/load does not need to reconstruct behavior from item IDs.
 
+## Gameplay presentation
+
+Placed non-ground structure parts are read from the same structure-part catalog used by construction and are inserted into the normal isometric depth-sorted scene queue. The procedural `StructureRenderer` projects the authored width, depth, height and placement rotation into the current world transform; the geometry is not a separate map or actor system.
+
+Structure volumes share depth sorting with NPCs and scene props. The controlled player uses a dedicated foreground render layer and is not removed by actor viewport culling, so an opaque wall volume cannot completely hide the player. This is an intentional player-readability rule; it does not reveal NPCs through walls.
+
+The renderer currently provides a generic solid-volume presentation for placed structure parts. Dedicated door, window, roof and transparency materials remain later visual stages.
+
 ## Save compatibility
 
 Hex-world save schema version 5 persists placement layer, movement/placement/support capabilities, and NPC vision blocking per structure. Version 4 records migrate with vision blocking enabled only for the existing wooden wall panel; older version 3 structure records use the same safe migration. Versions 1–4 remain readable.
