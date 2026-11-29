@@ -116,6 +116,10 @@ class StructurePartDefinition:
     material_profile_id: str | None = None
     durability: float = 100.0
     placement_rule_ids: tuple[str, ...] = ()
+    placement_layer: str = "ground"
+    blocks_movement: bool = False
+    blocks_placement: bool = True
+    supports_placement: bool = False
     visual_asset_id: str | None = None
     schema_version: int = STRUCTURE_PART_DEFINITION_SCHEMA_VERSION
 
@@ -130,6 +134,10 @@ class StructurePartDefinition:
             raise ValueError("orientation_policy must be fixed, quarter_turn or free.")
         if self.vertical_policy not in {"ground", "stackable", "elevated"}:
             raise ValueError("vertical_policy must be ground, stackable or elevated.")
+        _require_text(self.placement_layer, "placement_layer")
+        for name in ("blocks_movement", "blocks_placement", "supports_placement"):
+            if not isinstance(getattr(self, name), bool):
+                raise TypeError(f"{name} must be boolean.")
         if self.material_profile_id is not None:
             _require_text(self.material_profile_id, "material_profile_id")
         if self.visual_asset_id is not None:
