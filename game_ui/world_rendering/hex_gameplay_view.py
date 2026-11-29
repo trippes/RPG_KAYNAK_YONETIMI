@@ -1296,8 +1296,10 @@ class HexGameplayView:
                 ):
                     culled_actor_count += 1
                     continue
+                # The player is a persistent focal point: render after world
+                # props so opaque foreground art can never hide the controlled actor.
                 draw_items.append((
-                    1,
+                    3 if entity.kind == "player" else 1,
                     foot[1],
                     f"actor:{entity.entity_id}",
                     "actor",
