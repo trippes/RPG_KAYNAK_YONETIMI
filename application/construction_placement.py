@@ -222,7 +222,7 @@ class ConstructionPlacementValidator:
             for cell in valid_cells
         ):
             reasons.append(PlacementFailureReason.BLOCKED_TERRAIN)
-        if any(cell in snapshot.occupied_cells for cell in footprint):
+        if request.blocks_movement and any(cell in snapshot.occupied_cells for cell in footprint):
             reasons.append(PlacementFailureReason.OVERLAP)
         if request.blocks_placement and any(request.placement_layer in snapshot.occupied_layers.get(cell, frozenset()) for cell in footprint):
             reasons.append(PlacementFailureReason.OVERLAP)
