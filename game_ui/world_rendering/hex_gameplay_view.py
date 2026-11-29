@@ -1121,6 +1121,11 @@ class HexGameplayView:
         lookup = getattr(self.service, "container_for_entity", None)
         return callable(lookup) and lookup(entity.entity_id) is not None
 
+    @staticmethod
+    def _actor_render_layer(entity) -> int:
+        """Keep the controlled player above props; depth-sort other actors."""
+        return 3 if entity.kind == "player" else 1
+
     def render(self, renderer) -> bool:
         frame_started = perf_counter_ns()
         runtime = self.service.hex_world_runtime
@@ -1299,7 +1304,7 @@ class HexGameplayView:
                 # The player is a persistent focal point: never cull it and
                 # render it after world props so foreground art cannot hide it.
                 draw_items.append((
-                    3 if entity.kind == "player" else 1,
+                    self._actor_render_layer(entity),
                     foot[1],
                     f"actor:{entity.entity_id}",
                     "actor",
