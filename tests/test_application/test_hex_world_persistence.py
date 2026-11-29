@@ -135,7 +135,7 @@ def test_schema_v1_cell_only_snapshot_migrates_to_cell_center():
         LocalHexPosition(1, 0).to_hex_coord(), HexWorldRuntime.HEX_SIZE
     )
 
-    assert migrated.schema_version == 2
+    assert migrated.schema_version == 5
     assert migrated.entities[0].continuous_position == ContinuousEntityPosition(
         "field", expected_center
     )
@@ -452,7 +452,7 @@ def test_restore_rebuilds_npc_collider_from_content_without_schema_change():
     outside = AABB.around_point(WorldPoint(anchor.x + 4.5, anchor.y), 0.1)
     assert "guard" in target.query_spatial_candidates("field", inside)
     assert "guard" not in target.query_spatial_candidates("field", outside)
-    assert snapshot.schema_version == 3
+    assert snapshot.schema_version == 5
 
 
 def test_restore_rejects_missing_npc_content_before_leaving_partial_state():
