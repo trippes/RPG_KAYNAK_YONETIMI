@@ -1570,6 +1570,10 @@ def load_structure_part_catalog(path: str | Path | None = None, *, package_path:
                 material_profile_id=record.get("material_profile_id"),
                 durability=record.get("durability", 100.0),
                 placement_rule_ids=_string_list_field(record, "placement_rule_ids", "Structure part"),
+                placement_layer=record.get("placement_layer", "ground"),
+                blocks_movement=record.get("blocks_movement", False),
+                blocks_placement=record.get("blocks_placement", True),
+                supports_placement=record.get("supports_placement", False),
                 visual_asset_id=record.get("visual_asset_id"),
             )
         except (KeyError, TypeError, ValueError) as error:
