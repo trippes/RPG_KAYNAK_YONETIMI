@@ -42,6 +42,8 @@ class ConstructionPlacementRequest:
     actor_id: str
     requires_support: bool = False
     has_permission: bool = True
+    placement_layer: str = "ground"
+    blocks_placement: bool = True
 
     @classmethod
     def from_part_definition(
@@ -69,6 +71,8 @@ class ConstructionPlacementRequest:
             actor_id,
             foundation_required,
             has_permission,
+            part_definition.placement_layer,
+            part_definition.blocks_placement,
         )
 
     def __post_init__(self) -> None:
@@ -87,6 +91,10 @@ class ConstructionPlacementRequest:
             raise TypeError("requires_support must be boolean.")
         if not isinstance(self.has_permission, bool):
             raise TypeError("has_permission must be boolean.")
+        if not isinstance(self.placement_layer, str) or not self.placement_layer.strip():
+            raise ValueError("placement_layer must be a non-empty string.")
+        if not isinstance(self.blocks_placement, bool):
+            raise TypeError("blocks_placement must be boolean.")
         object.__setattr__(self, "footprint_local_points", points)
 
 
@@ -98,6 +106,7 @@ class ConstructionPlacementSnapshot:
     occupied_cells: Mapping[HexCoord, str]
     supported_cells: frozenset[HexCoord]
     state_revision: int
+    occupied_layers: Mapping[HexCoord, frozenset[str]] = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.map_definition, HexMapDefinition):
@@ -120,6 +129,12 @@ class ConstructionPlacementSnapshot:
             raise TypeError("supported_cells must contain HexCoord values.")
         object.__setattr__(self, "hex_size", float(self.hex_size))
         object.__setattr__(self, "occupied_cells", MappingProxyType(occupied))
+        layers = {} if self.occupied_layers is None else dict(self.occupied_layers)
+        if any(not isinstance(cell, HexCoord) for cell in layers):
+            raise TypeError("occupied_layers keys must be HexCoord values.")
+        if any(not isinstance(layer_set, (set, frozenset)) or any(not isinstance(layer, str) or not layer.strip() for layer in layer_set) for layer_set in layers.values()):
+            raise ValueError("occupied_layers values must be sets of non-empty layer names.")
+        object.__setattr__(self, "occupied_layers", MappingProxyType({cell: frozenset(values) for cell, values in layers.items()}))
         object.__setattr__(self, "supported_cells", supported)
 
 
@@ -202,6 +217,8 @@ class ConstructionPlacementValidator:
         ):
             reasons.append(PlacementFailureReason.BLOCKED_TERRAIN)
         if any(cell in snapshot.occupied_cells for cell in footprint):
+            reasons.append(PlacementFailureReason.OVERLAP)
+        if request.blocks_placement and any(request.placement_layer in snapshot.occupied_layers.get(cell, frozenset()) for cell in footprint):
             reasons.append(PlacementFailureReason.OVERLAP)
         if request.requires_support and any(
             cell not in snapshot.supported_cells for cell in footprint
